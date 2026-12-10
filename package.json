@@ -1,0 +1,40 @@
+{
+  "name": "pica-gateway",
+  "version": "1.0.0",
+  "private": false,
+  "description": "灵鹊 Pica — 汇集所有 AI 订阅与模型套餐的本地协议网关、智能路由与隐私脱敏控制平台（Inspired by Magpie）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "gateway": "tsx server/gateway.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test:engine": "tsx tests/engine.test.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "@types/react": "^19.0.6",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  },
+  "keywords": [
+    "magpie",
+    "ai-gateway",
+    "agent-router",
+    "claude-code",
+    "codex",
+    "privacy-masking",
+    "model-router",
+    "mcp"
+  ],
+  "license": "MIT"
+}
