@@ -51,11 +51,10 @@ export function usePicaStore() {
     document.documentElement.setAttribute('data-theme', state.theme);
   }, [state]);
 
-  // Optional auto-detection of local Node.js Pica gateway on 127.0.0.1:3425
+  // Optional detection of local Node.js Pica gateway when ?local=1 is passed
   useEffect(() => {
-    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-      return;
-    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('local') !== '1') return;
     const ctrl = new AbortController();
     fetch(`http://127.0.0.1:${state.gatewayPort}/api/health`, { signal: ctrl.signal })
       .then((r) => (r.ok ? setLocalGatewayLive(true) : setLocalGatewayLive(false)))

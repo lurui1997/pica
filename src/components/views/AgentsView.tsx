@@ -232,7 +232,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
           <div>
             <h2 className="surface-card-title">已检测到的 Coding Agents</h2>
             <div className="surface-card-sub">
-              点击任意模型单元格可跨厂商切换；右侧可随时查看对原配置文件的精确 Diff
+              点击任意模型单元格可跨厂商切换；点击行末 Diff 可随时查看对原配置文件的精确改动
             </div>
           </div>
           <div style={{ position: 'relative', width: 250 }}>
@@ -352,7 +352,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="tabular">
+                    <td className="tabular" style={{ whiteSpace: 'nowrap' }}>
                       <div style={{ fontSize: 13, fontWeight: 500 }}>{agent.requestsToday} 轮</div>
                       <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
                         {(agent.tokensToday / 1_000_000).toFixed(2)}M tok

@@ -235,16 +235,16 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
 
           {/* Animated Topology SVG */}
           <div className="topology-wrap" style={{ marginBottom: 18 }}>
-            <svg viewBox="0 0 920 230" width="100%" style={{ display: 'block', minWidth: 680 }}>
+            <svg viewBox="0 0 960 230" width="100%" style={{ display: 'block', minWidth: 720 }}>
               {/* Left node: Agent */}
-              <rect x="16" y="74" width="176" height="82" rx="12" fill="var(--bg-surface)" stroke="var(--border-default)" />
-              <text x="34" y="104" fontSize="13" fontWeight="600" fill="var(--ink-primary)">Claude Code</text>
-              <text x="34" y="123" fontSize="11" fontFamily="var(--font-mono)" fill="var(--ink-muted)">model: group/{group.id}</text>
-              <text x="34" y="142" fontSize="11" fill="var(--accent)">Agent 只认单一组名</text>
+              <rect x="14" y="74" width="224" height="82" rx="12" fill="var(--bg-surface)" stroke="var(--border-default)" />
+              <text x="30" y="103" fontSize="13" fontWeight="600" fill="var(--ink-primary)">Claude Code</text>
+              <text x="30" y="123" fontSize="11" fontFamily="var(--font-mono)" fill="var(--ink-muted)">model: group/{group.id}</text>
+              <text x="30" y="142" fontSize="11" fill="var(--accent)">Agent 只认单一组名</text>
 
               {/* Path Agent -> Gateway */}
               <path
-                d="M192 115 L304 115"
+                d="M238 115 L332 115"
                 stroke="var(--accent)"
                 strokeWidth="2.2"
                 fill="none"
@@ -252,19 +252,19 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
               />
 
               {/* Middle node: Pica Gateway */}
-              <rect x="304" y="54" width="224" height="122" rx="14" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="1.5" />
-              <text x="322" y="84" fontSize="13.5" fontWeight="700" fill="var(--ink-primary)">灵鹊网关 · 127.0.0.1:3425</text>
-              <text x="322" y="105" fontSize="11.5" fontFamily="var(--font-mono)" fill="var(--accent)">
+              <rect x="332" y="54" width="234" height="122" rx="14" fill="var(--bg-surface)" stroke="var(--accent)" strokeWidth="1.5" />
+              <text x="350" y="84" fontSize="13.5" fontWeight="700" fill="var(--ink-primary)">灵鹊网关 · 127.0.0.1:3425</text>
+              <text x="350" y="105" fontSize="11.5" fontFamily="var(--font-mono)" fill="var(--accent)">
                 策略：{activeStrategyInfo.label}
               </text>
-              <text x="322" y="126" fontSize="11" fill="var(--ink-secondary)">
+              <text x="350" y="126" fontSize="11" fill="var(--ink-secondary)">
                 {liveResult.classifierUsed
                   ? `分类器：${group.classifierModel.split('/').pop()}`
                   : liveResult.failoverCount > 0
                     ? `首字节前已完成 ${liveResult.failoverCount} 次转移`
                     : '提示词缓存保活 · 协议自动互转'}
               </text>
-              <text x="322" y="152" fontSize="11" fontFamily="var(--font-mono)" fill="var(--ink-muted)">
+              <text x="350" y="152" fontSize="11" fontFamily="var(--font-mono)" fill="var(--ink-muted)">
                 路由耗时 +{liveResult.totalOverheadMs}ms
               </text>
 
@@ -279,7 +279,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                 return (
                   <g key={slug}>
                     <path
-                      d={`M528 115 C 588 115, 594 ${cy}, 648 ${cy}`}
+                      d={`M566 115 C 624 115, 628 ${cy}, 684 ${cy}`}
                       stroke={
                         isSelected
                           ? 'var(--accent)'
@@ -293,9 +293,9 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                       className={isSelected ? 'flow-active' : undefined}
                     />
                     <rect
-                      x="648"
+                      x="684"
                       y={y}
-                      width="256"
+                      width="262"
                       height="44"
                       rx="10"
                       fill={isSelected ? 'var(--accent-soft)' : 'var(--bg-surface)'}
@@ -309,7 +309,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                       strokeWidth={isSelected ? 1.6 : 1}
                     />
                     <text
-                      x="664"
+                      x="700"
                       y={y + 19}
                       fontSize="12"
                       fontWeight={isSelected ? '700' : '500'}
@@ -318,7 +318,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
                     >
                       {slug}
                     </text>
-                    <text x="664" y={y + 35} fontSize="10.5" fill={isUnhealthy ? 'var(--cinnabar)' : 'var(--ink-muted)'}>
+                    <text x="700" y={y + 35} fontSize="10.5" fill={isUnhealthy ? 'var(--cinnabar)' : 'var(--ink-muted)'}>
                       {isSelected
                         ? `✓ 本轮命中 · ${prov?.name ?? providerId}`
                         : isUnhealthy

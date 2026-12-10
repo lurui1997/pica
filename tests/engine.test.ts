@@ -12,7 +12,7 @@ import { simulateRoute } from '../src/engine/routing';
 
 function testPrivacyMasking() {
   const secretKey = 'sk-proj-9k2mN7xPqR4vL8wZ1cF5bT3yH6jD0sA';
-  const input = `KEY=${secretKey} AGAIN=${secretKey} EMAIL=dev@acme.io EXAMPLE=alice@example.com PHONE=13800138902`;
+  const input = `KEY=${secretKey} AGAIN=${secretKey} DB=postgres://admin_prod:S3cretP@ssw0rd!@db.internal:5432/orders EMAIL=dev@acme.io EXAMPLE=alice@example.com PHONE=13800138902`;
   const res = runPrivacyMasking(
     input,
     INITIAL_STATE.maskRules,
@@ -23,6 +23,7 @@ function testPrivacyMasking() {
 
   assert.equal(res.blocked, false);
   assert.ok(!res.maskedText.includes(secretKey), 'Secret API key must never appear in masked output');
+  assert.ok(!res.maskedText.includes('S3cretP@ssw0rd!'), 'DB password with @ must be completely masked');
   assert.ok(!res.maskedText.includes('dev@acme.io'), 'Real email should be masked');
   assert.ok(res.maskedText.includes('alice@example.com'), 'example.com must remain unmasked');
   assert.ok(!res.maskedText.includes('13800138902'), 'CN phone must be masked');

@@ -103,7 +103,7 @@ const DETECTORS: DetectorDef[] = [
   {
     ruleId: 'db_urls',
     kind: 'DB_CRED',
-    regex: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/([^:\s/@]+:[^@\s/]+)@/gi,
+    regex: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/([^:\s/@]+:[^\s/]+)@/gi,
   },
   {
     ruleId: 'jwt_tokens',
