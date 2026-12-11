@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   Code2,
@@ -6,21 +6,25 @@ import {
   FileDiff,
   GitBranch,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
 } from 'lucide-react';
-import { generateSurgicalConfigDiff } from '../../engine/configDiff';
+import { generateSurgicalConfigDiff, type DiffLine } from '../../engine/configDiff';
 import { protocolLabel } from '../../engine/protocol';
 import type { PicaState, ReasoningEffort } from '../../types/pica';
 
 interface AgentsViewProps {
   state: PicaState;
+  localGatewayLive: boolean;
   onOpenPicker: (agentId: string) => void;
   onRestoreNative: (agentId: string) => void;
   onSetEffort: (agentId: string, effort: ReasoningEffort) => void;
   onApplyProfile: (profileId: string) => void;
   onSaveProfile: (name: string, desc: string) => void;
+  onScanAgents: () => void;
+  onFetchRealDiff: (agentId: string) => Promise<{ onDisk: boolean; lines: DiffLine[] } | null>;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -28,11 +32,14 @@ const EFFORTS: ReasoningEffort[] = ['off', 'low', 'medium', 'high'];
 
 export const AgentsView: React.FC<AgentsViewProps> = ({
   state,
+  localGatewayLive,
   onOpenPicker,
   onRestoreNative,
   onSetEffort,
   onApplyProfile,
   onSaveProfile,
+  onScanAgents,
+  onFetchRealDiff,
   onCopyText,
 }) => {
   const [search, setSearch] = useState('');
@@ -40,6 +47,7 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileDesc, setNewProfileDesc] = useState('');
+  const [diskDiff, setDiskDiff] = useState<{ onDisk: boolean; lines: DiffLine[] } | null>(null);
 
   const filteredAgents = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -54,9 +62,26 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
 
   const diffAgent =
     state.agents.find((a) => a.id === selectedDiffAgentId) ?? state.agents[0];
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!localGatewayLive || !diffAgent) {
+      setDiskDiff(null);
+      return;
+    }
+    onFetchRealDiff(diffAgent.id).then((res) => {
+      if (!cancelled) setDiskDiff(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [localGatewayLive, diffAgent, onFetchRealDiff]);
+
   const diffLines = useMemo(
-    () => (diffAgent ? generateSurgicalConfigDiff(diffAgent, state.gatewayPort) : []),
-    [diffAgent, state.gatewayPort]
+    () =>
+      diskDiff?.lines ??
+      (diffAgent ? generateSurgicalConfigDiff(diffAgent, state.gatewayPort) : []),
+    [diskDiff, diffAgent, state.gatewayPort]
   );
 
   const totalModels = state.providers
@@ -90,6 +115,12 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
           </p>
         </div>
         <div className="page-hero-actions">
+          {localGatewayLive && (
+            <button id="btn-scan-agents" className="btn" onClick={onScanAgents}>
+              <RefreshCw size={14} />
+              <span>扫描本机 Agent</span>
+            </button>
+          )}
           <button
             className="btn"
             onClick={() =>
@@ -184,8 +215,16 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
               {state.maskingEnabled ? '防护中' : '已暂停'}
             </span>
           </div>
-          <div className="metric-value tabular">5,812</div>
-          <div className="metric-note">近 7 天已阻止密钥与敏感信息外发</div>
+          <div className="metric-value tabular">
+            {localGatewayLive
+              ? state.maskAudit.reduce((sum, e) => sum + e.count, 0).toLocaleString()
+              : '5,812'}
+          </div>
+          <div className="metric-note">
+            {localGatewayLive
+              ? '已在本机阻止的密钥与敏感值总计'
+              : '近 7 天已阻止密钥与敏感信息外发'}
+          </div>
         </div>
       </section>
 
@@ -292,8 +331,13 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
                       <div className="agent-name-cell">
                         <div className="agent-monogram">{initials}</div>
                         <div>
-                          <div style={{ fontWeight: 600, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div style={{ fontWeight: 600, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{agent.name}</span>
+                            {localGatewayLive && (
+                              <span className={`tag ${agent.installed ? 'tag-jade' : ''}`}>
+                                {agent.installed ? '本机已就绪' : '未检测'}
+                              </span>
+                            )}
                             {hasUpdate && (
                               <span className="tag tag-ochre" title={`可更新至 ${agent.latestVersion}`}>
                                 可升 {agent.latestVersion}

@@ -287,9 +287,11 @@ export const GatewayView: React.FC<GatewayViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Terminal size={16} color="var(--accent)" />
             <div>
-              <div style={{ fontWeight: 600, fontSize: 13.5 }}>在本地启动真实 Node.js 协议网关</div>
+              <div style={{ fontWeight: 600, fontSize: 13.5 }}>在本地启动完整生产网关 + 控制台</div>
               <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                仓库内置 <code className="mono">server/gateway.ts</code>，克隆后运行以下命令即可在 127.0.0.1:3425 接管任意本地 Agent
+                运行 <code className="mono">npm start</code> 启动 127.0.0.1:{state.gatewayPort}，并通过{' '}
+                <code className="mono">npm run pica -- provider add deepseek sk-...</code> 与{' '}
+                <code className="mono">npm run pica -- claude deepseek/deepseek-v4-pro</code> 接管本机 Agent
               </div>
             </div>
           </div>
@@ -297,8 +299,8 @@ export const GatewayView: React.FC<GatewayViewProps> = ({
             className="btn btn-sm"
             onClick={() =>
               onCopyText(
-                'git clone https://github.com/lurui1997/pica.git && cd pica && npm install && npm run gateway',
-                '已复制本地网关启动命令'
+                'git clone https://github.com/lurui1997/pica.git && cd pica && npm install && npm run build && npm start',
+                '已复制本地完整启动命令'
               )
             }
           >

@@ -4,13 +4,20 @@
   "private": false,
   "description": "灵鹊 Pica — 汇集所有 AI 订阅与模型套餐的本地协议网关、智能路由与隐私脱敏控制平台（Inspired by Magpie）",
   "type": "module",
+  "bin": {
+    "pica": "./server/cli.ts"
+  },
   "scripts": {
     "dev": "vite",
     "gateway": "tsx server/gateway.ts",
+    "start": "tsx server/index.ts",
+    "pica": "tsx server/cli.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:engine": "tsx tests/engine.test.ts"
+    "test": "tsx tests/engine.test.ts && tsx tests/gateway.integration.test.ts",
+    "test:engine": "tsx tests/engine.test.ts",
+    "test:integration": "tsx tests/gateway.integration.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

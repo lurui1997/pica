@@ -17,9 +17,12 @@ import type { PicaState, ProviderHealth, ProviderItem } from '../../types/pica';
 
 interface ProvidersViewProps {
   state: PicaState;
+  localGatewayLive: boolean;
   onToggleProvider: (providerId: string) => void;
   onSetHealth: (providerId: string, health: ProviderHealth) => void;
-  onAddProvider: (provider: ProviderItem) => void;
+  onAddProvider: (provider: ProviderItem, apiKey?: string) => void;
+  onUpdateKey: (providerId: string, apiKey: string) => void;
+  onTestConnection: (providerId: string) => void;
   onNotify: (msg: string) => void;
 }
 
@@ -32,14 +35,19 @@ function formatResetCountdown(minutes?: number): string {
 
 export const ProvidersView: React.FC<ProvidersViewProps> = ({
   state,
+  localGatewayLive,
   onToggleProvider,
   onSetHealth,
   onAddProvider,
+  onUpdateKey,
+  onTestConnection,
   onNotify,
 }) => {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<ProviderPreset>(PROVIDER_PRESETS[0]);
   const [apiKeyInput, setApiKeyInput] = useState('');
+  const [editingKeyProviderId, setEditingKeyProviderId] = useState<string | null>(null);
+  const [inlineKeyInput, setInlineKeyInput] = useState('');
   const [deepLinkOpen, setDeepLinkOpen] = useState(false);
   const [deepLinkText, setDeepLinkText] = useState(
     'pica://provider/add?id=volcengine&name=火山方舟&base_url=https://ark.cn-beijing.volces.com/api/v3&model=doubao-seed-code-2.0'
@@ -50,34 +58,40 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
 
   const handleAddPreset = (e: React.FormEvent) => {
     e.preventDefault();
+    const rawKey = apiKeyInput.trim();
     const masked =
       selectedPreset.kind === 'local'
         ? undefined
-        : apiKeyInput.trim().length > 6
-          ? `${apiKeyInput.trim().slice(0, 6)}••••••••${apiKeyInput.trim().slice(-4)}`
-          : 'sk-pica-••••••••demo';
+        : rawKey.length > 6
+          ? `${rawKey.slice(0, 6)}••••••••${rawKey.slice(-4)}`
+          : rawKey
+            ? `${rawKey.slice(0, 2)}••••`
+            : undefined;
 
-    onAddProvider({
-      id: selectedPreset.id,
-      name: selectedPreset.name,
-      kind: selectedPreset.kind,
-      protocol: selectedPreset.protocol,
-      baseUrl: selectedPreset.baseUrl,
-      enabled: true,
-      health: 'healthy',
-      keyPreview: masked,
-      keyCount: selectedPreset.kind === 'local' ? 0 : 1,
-      balanceUsd: selectedPreset.kind === 'local' ? undefined : 20.0,
-      accountLabel: selectedPreset.kind === 'local' ? '本机零密钥推理节点' : undefined,
-      models: [
-        {
-          ...selectedPreset.defaultModel,
-          supportsReasoning: true,
-          supportsVision: true,
-          speedTag: 'fast',
-        },
-      ],
-    });
+    onAddProvider(
+      {
+        id: selectedPreset.id,
+        name: selectedPreset.name,
+        kind: selectedPreset.kind,
+        protocol: selectedPreset.protocol,
+        baseUrl: selectedPreset.baseUrl,
+        enabled: true,
+        health: 'healthy',
+        keyPreview: masked,
+        keyCount: selectedPreset.kind === 'local' ? 0 : rawKey ? 1 : 0,
+        balanceUsd: selectedPreset.kind === 'local' ? undefined : 20.0,
+        accountLabel: selectedPreset.kind === 'local' ? '本机零密钥推理节点' : undefined,
+        models: [
+          {
+            ...selectedPreset.defaultModel,
+            supportsReasoning: true,
+            supportsVision: true,
+            speedTag: 'fast',
+          },
+        ],
+      },
+      rawKey || undefined
+    );
     setApiKeyInput('');
     setAddModalOpen(false);
   };
@@ -352,20 +366,71 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
-              <span className="tag tag-mono">{protocolLabel(p.protocol)}</span>
-              {p.health === 'healthy' ? (
-                <button
-                  className="btn btn-sm btn-ghost"
-                  onClick={() => onSetHealth(p.id, p.kind === 'local' ? 'cooldown' : 'out_of_credit')}
+            <div>
+              {editingKeyProviderId === p.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (inlineKeyInput.trim()) {
+                      onUpdateKey(p.id, inlineKeyInput);
+                    }
+                    setInlineKeyInput('');
+                    setEditingKeyProviderId(null);
+                  }}
+                  style={{ display: 'flex', gap: 6, marginBottom: 10 }}
                 >
-                  {p.kind === 'local' ? '模拟离线' : '模拟余额耗尽'}
-                </button>
-              ) : (
-                <button className="btn btn-sm btn-accent" onClick={() => onSetHealth(p.id, 'healthy')}>
-                  恢复可用
-                </button>
+                  <input
+                    autoFocus
+                    type="password"
+                    className="input mono"
+                    style={{ height: 30, fontSize: 12 }}
+                    placeholder="粘贴 API Key…"
+                    value={inlineKeyInput}
+                    onChange={(e) => setInlineKeyInput(e.target.value)}
+                  />
+                  <button type="submit" className="btn btn-sm btn-primary">
+                    保存
+                  </button>
+                </form>
               )}
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-subtle)', gap: 6, flexWrap: 'wrap' }}>
+                <span className="tag tag-mono">{protocolLabel(p.protocol)}</span>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {p.kind !== 'local' && (
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setEditingKeyProviderId(editingKeyProviderId === p.id ? null : p.id);
+                        setInlineKeyInput('');
+                      }}
+                    >
+                      <KeyRound size={11} />
+                      <span>{p.keyPreview ? '更新 Key' : '配置 Key'}</span>
+                    </button>
+                  )}
+                  {localGatewayLive && (
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => onTestConnection(p.id)}
+                    >
+                      测试连通性
+                    </button>
+                  )}
+                  {p.health === 'healthy' ? (
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => onSetHealth(p.id, p.kind === 'local' ? 'cooldown' : 'out_of_credit')}
+                    >
+                      {p.kind === 'local' ? '模拟离线' : '模拟耗尽'}
+                    </button>
+                  ) : (
+                    <button className="btn btn-sm btn-accent" onClick={() => onSetHealth(p.id, 'healthy')}>
+                      恢复可用
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         ))}

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Copy, FileCode2, Plug, Shield, Sparkles } from 'lucide-react';
+import { BookOpen, Copy, FileCode2, HardDriveDownload, Plug, Shield, Sparkles } from 'lucide-react';
 import type { PicaState } from '../../types/pica';
 
 interface LibraryViewProps {
   state: PicaState;
+  localGatewayLive: boolean;
   onToggleTarget: (
     kind: 'instructions' | 'mcpServers' | 'skills',
     itemId: string,
@@ -13,13 +14,16 @@ interface LibraryViewProps {
     kind: 'instructions' | 'mcpServers' | 'skills',
     itemId: string
   ) => void;
+  onSyncDisk: () => void;
   onCopyText: (text: string, label: string) => void;
 }
 
 export const LibraryView: React.FC<LibraryViewProps> = ({
   state,
+  localGatewayLive,
   onToggleTarget,
   onToggleEnabled,
+  onSyncDisk,
   onCopyText,
 }) => {
   const [tab, setTab] = useState<'mcp' | 'instructions' | 'skills'>('mcp');
@@ -98,7 +102,15 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             灵鹊按每个 Agent 的原生格式写入并自动注入 <code className="mono">DO_NOT_TRACK=1</code>，删除时只清理自己写入的部分。
           </p>
         </div>
-        <div className="page-hero-actions">
+        <div className="page-hero-actions" style={{ flexWrap: 'wrap' }}>
+          <button
+            id="btn-sync-library-disk"
+            className={`btn ${localGatewayLive ? 'btn-accent' : ''}`}
+            onClick={onSyncDisk}
+          >
+            <HardDriveDownload size={14} />
+            <span>立即写入本机配置</span>
+          </button>
           <div className="segmented">
             <button
               className={`segmented-btn ${tab === 'mcp' ? 'active' : ''}`}

@@ -67,6 +67,12 @@ export const App: React.FC = () => {
         onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
         onToggleCurrency={store.toggleCurrency}
         onResetDemo={store.resetDemoState}
+        onConnectGateway={() => {
+          void store.connectLocalGateway(false);
+        }}
+        onRefreshGateway={() => {
+          void store.refreshFromGateway();
+        }}
       />
 
       {mobileNavOpen && (
@@ -97,11 +103,16 @@ export const App: React.FC = () => {
           {activeSection === 'agents' && (
             <AgentsView
               state={state}
+              localGatewayLive={store.localGatewayLive}
               onOpenPicker={(id) => setPickerAgentId(id)}
               onRestoreNative={store.restoreAgentNative}
               onSetEffort={store.setAgentEffort}
               onApplyProfile={store.applyProfile}
               onSaveProfile={store.saveCurrentAsProfile}
+              onScanAgents={() => {
+                void store.scanLocalAgents();
+              }}
+              onFetchRealDiff={store.fetchRealAgentDiff}
               onCopyText={handleCopy}
             />
           )}
@@ -109,9 +120,16 @@ export const App: React.FC = () => {
           {activeSection === 'providers' && (
             <ProvidersView
               state={state}
+              localGatewayLive={store.localGatewayLive}
               onToggleProvider={store.toggleProvider}
               onSetHealth={store.setProviderHealth}
               onAddProvider={store.addProvider}
+              onUpdateKey={(id, key) => {
+                void store.updateProviderKey(id, key);
+              }}
+              onTestConnection={(id) => {
+                void store.testProviderConnection(id);
+              }}
               onNotify={store.notify}
             />
           )}
@@ -157,8 +175,12 @@ export const App: React.FC = () => {
           {activeSection === 'library' && (
             <LibraryView
               state={state}
+              localGatewayLive={store.localGatewayLive}
               onToggleTarget={store.toggleLibraryTarget}
               onToggleEnabled={store.toggleLibraryEnabled}
+              onSyncDisk={() => {
+                void store.syncLibraryNow();
+              }}
               onCopyText={handleCopy}
             />
           )}

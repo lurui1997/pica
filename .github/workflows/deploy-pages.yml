@@ -30,8 +30,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run engine tests
-        run: npm run test:engine
+      - name: Run unit and integration tests
+        run: npm test
 
       - name: Build static bundle
         env:

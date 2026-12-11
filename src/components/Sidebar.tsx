@@ -24,6 +24,8 @@ interface SidebarProps {
   onToggleTheme: () => void;
   onToggleCurrency: () => void;
   onResetDemo: () => void;
+  onConnectGateway: () => void;
+  onRefreshGateway: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -36,6 +38,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleTheme,
   onToggleCurrency,
   onResetDemo,
+  onConnectGateway,
+  onRefreshGateway,
 }) => {
   const activeProviders = state.providers.filter((p) => p.enabled).length;
   const activeMasks = state.maskRules.filter((r) => r.enabled).length;
@@ -145,12 +149,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="gateway-status-card">
           <div className="gateway-status-top">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span className={`status-dot ${localGatewayLive ? 'live' : 'live'}`} />
-              <span>{localGatewayLive ? '本地网关已直连' : '交互演练引擎运行中'}</span>
+              <span className={`status-dot ${localGatewayLive ? 'live' : 'warn'}`} />
+              <span id="gateway-mode-label">
+                {localGatewayLive ? '本地网关已直连' : '在线演练模式'}
+              </span>
             </span>
             <span className="tag tag-mono">v1.0</span>
           </div>
-          <div className="gateway-addr">127.0.0.1:{state.gatewayPort} · 4 协议互通</div>
+          <div className="gateway-addr" style={{ marginBottom: 8 }}>
+            127.0.0.1:{state.gatewayPort} · 4 协议互通
+          </div>
+          {localGatewayLive ? (
+            <button
+              id="btn-sync-gateway"
+              className="btn btn-sm"
+              style={{ width: '100%' }}
+              onClick={onRefreshGateway}
+            >
+              同步本机最新状态
+            </button>
+          ) : (
+            <button
+              id="btn-connect-gateway"
+              className="btn btn-sm"
+              style={{ width: '100%' }}
+              onClick={onConnectGateway}
+            >
+              连接本地网关 127.0.0.1:{state.gatewayPort}
+            </button>
+          )}
         </div>
 
         <div className="sidebar-util-row">
