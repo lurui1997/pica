@@ -107,7 +107,11 @@ export async function createPicaServer(
   const router = new GatewayRouter();
   const userHome = options.userHome;
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const distDir = options.distDir ?? path.resolve(__dirname, '../dist');
+  const distDir =
+    options.distDir ??
+    (fs.existsSync(path.join(__dirname, 'index.html'))
+      ? __dirname
+      : path.resolve(__dirname, '../dist'));
 
   const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
@@ -634,18 +638,4 @@ export async function createPicaServer(
         server.close((err) => (err ? reject(err) : resolve()));
       }),
   };
-}
-
-// Run server automatically when executed directly
-const entryScript = process.argv[1] ? path.resolve(process.argv[1]) : '';
-const thisFile = fileURLToPath(import.meta.url);
-if (entryScript === thisFile) {
-  createPicaServer().then((handle) => {
-    console.log('');
-    console.log(`  灵鹊 Pica 生产网关 & 控制台已启动：${handle.baseUrl}`);
-    console.log(`  配置目录：${handle.store.picaHome}`);
-    console.log('  支持协议：OpenAI Chat · OpenAI Responses · Anthropic Messages · Google Gemini');
-    console.log('  健康检查：' + handle.baseUrl + '/api/health');
-    console.log('');
-  });
 }

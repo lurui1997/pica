@@ -17,38 +17,50 @@
 
 ---
 
-## 本地三步接管你的 Coding Agents
+## 一键安装并接管你的 Coding Agents
 
-```bash
-# 1. 克隆并构建完整控制台与网关
-git clone https://github.com/lurui1997/pica.git && cd pica
-npm install && npm run build
+### 方式一：终端一键安装（macOS / Linux）
 
-# 2. 添加你的真实模型密钥（加密级 0600 权限保存在 ~/.pica/secrets.json）
-npm run pica -- provider add deepseek sk-你的真实Key
-npm run pica -- provider add kimi sk-你的KimiKey
-
-# 3. 启动网关 + 控制台，并将 Claude Code / Codex 接入本地网关
-npm start
-# 在另一个终端执行：
-npm run pica -- claude deepseek/deepseek-v4-pro
-npm run pica -- codex group/coding-intent
+```sh
+curl -fsSL https://raw.githubusercontent.com/lurui1997/pica/main/install.sh | sh
 ```
 
-打开 **`http://127.0.0.1:3425`**，侧边栏将自动显示 **`本地网关已直连`**，之后你在页面或 CLI 里的每一次切换都会实时原子写入本机配置并自动备份原文件（随时可用 `npm run pica -- restore claude` 无损还原）。
+安装完成后即可在任意目录使用全局 `pica` 命令（支持 `--uninstall` 卸载）：
+
+```bash
+# 1. 添加你的真实模型密钥（加密级 0600 权限保存在 ~/.pica/secrets.json）
+pica provider add deepseek sk-你的真实Key
+pica provider add kimi sk-你的KimiKey
+
+# 2. 启动本地协议网关与 Web 控制台（127.0.0.1:3425）
+pica start
+
+# 3. 在另一个终端切换任意 Agent 使用的模型
+pica claude deepseek/deepseek-v4-pro
+pica codex group/coding-intent
+```
+
+### 方式二：手动克隆源码运行
+
+```bash
+git clone https://github.com/lurui1997/pica.git && cd pica
+npm install && npm run build && npm start
+```
+
+打开 **`http://127.0.0.1:3425`**，侧边栏将自动显示 **`本地网关已直连`**，之后你在页面或 CLI 里的每一次切换都会实时原子写入本机配置并自动备份原文件（随时可用 `pica restore claude` 无损还原）。
 
 ---
 
 ## CLI 常用命令
 
 ```bash
-npm run pica -- doctor                       # 检查网关、密钥库与本机已安装的 Agent
-npm run pica -- ls                           # 查看本机 Agent、配置文件与当前调度模型
-npm run pica -- provider add <id> <key>      # 配置供应商 API Key（支持多 Key 轮询）
-npm run pica -- claude deepseek/deepseek-v4-pro  # 为 Claude Code 切换第三方模型
-npm run pica -- use budget                   # 一键切换全局方案并同步写入本机磁盘
-npm run pica -- sync                         # 同步统一资料库指令与 MCP（自动注入 DO_NOT_TRACK=1）
-npm run pica -- restore claude               # 从 ~/.pica/backups 无损恢复原配置
+pica doctor                           # 检查网关、密钥库与本机已安装的 Agent
+pica ls                               # 查看本机 Agent、配置文件与当前调度模型
+pica provider add <id> <key>          # 配置供应商 API Key（支持多 Key 轮询）
+pica claude deepseek/deepseek-v4-pro  # 为 Claude Code 切换第三方模型
+pica use budget                       # 一键切换全局方案并同步写入本机磁盘
+pica sync                             # 同步统一资料库指令与 MCP（自动注入 DO_NOT_TRACK=1）
+pica restore claude                   # 从 ~/.pica/backups 无损恢复原配置
 ```
 
 或者通过环境变量直接让任意客户端接入网关：

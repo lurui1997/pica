@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { PROVIDER_PRESETS } from '../src/data/seed';
 import {
   applyAgentModelOnDisk,
@@ -29,7 +28,7 @@ function printHelp() {
 灵鹊 Pica CLI — 所有 AI 套餐，一池通用
 
 用法：
-  pica start                                   启动本地协议网关与控制台 (127.0.0.1:3425)
+  pica start [--port=3425] [--lan]             启动本地协议网关与控制台 (127.0.0.1:3425)
   pica ls                                      扫描并查看本机 Agent、配置文件与当前模型
   pica provider add <id> [apiKey] [--base-url] 配置供应商密钥并存入 ~/.pica/secrets.json (0600)
   pica <agent> <provider/model|group/id>       原子改写指定 Agent 配置文件并接入本地网关
@@ -51,9 +50,26 @@ async function main() {
   }
 
   if (sub === 'start') {
-    const handle = await createPicaServer();
-    console.log(`\n  ✓ 灵鹊 Pica 本地网关与 Web 控制台已就绪：${handle.baseUrl}`);
-    console.log(`  ✓ 本地配置目录：${handle.store.picaHome}\n`);
+    let port: number | undefined;
+    let host: string | undefined;
+    for (let i = 1; i < args.length; i++) {
+      const a = args[i];
+      if (a === '--lan') {
+        host = '0.0.0.0';
+      } else if (a.startsWith('--port=')) {
+        const parsed = Number(a.split('=')[1]);
+        if (Number.isFinite(parsed) && parsed > 0) port = parsed;
+      } else if (a === '--port' && args[i + 1]) {
+        const parsed = Number(args[++i]);
+        if (Number.isFinite(parsed) && parsed > 0) port = parsed;
+      }
+    }
+    const handle = await createPicaServer({ port, host });
+    console.log('');
+    console.log(`  ✓ 灵鹊 Pica 生产网关 & 控制台已启动：${handle.baseUrl}`);
+    console.log(`  ✓ 配置目录：${handle.store.picaHome}`);
+    console.log(`  ✓ 健康检查：${handle.baseUrl}/api/health`);
+    console.log('');
     return;
   }
 
