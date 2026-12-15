@@ -1,6 +1,6 @@
 {
   "name": "pica-gateway",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": false,
   "description": "灵鹊 Pica — 汇集所有 AI 订阅与模型套餐的本地协议网关、智能路由与隐私脱敏控制平台（Inspired by Magpie）",
   "type": "module",

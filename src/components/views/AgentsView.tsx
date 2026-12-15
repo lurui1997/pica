@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ChevronDown,
   Code2,
   Copy,
@@ -9,11 +10,17 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Server,
   Sparkles,
 } from 'lucide-react';
 import { generateSurgicalConfigDiff, type DiffLine } from '../../engine/configDiff';
 import { protocolLabel } from '../../engine/protocol';
-import type { PicaState, ReasoningEffort } from '../../types/pica';
+import type {
+  PicaState,
+  ReasoningEffort,
+  RuntimeKind,
+  RuntimeNode,
+} from '../../types/pica';
 
 interface AgentsViewProps {
   state: PicaState;
@@ -26,9 +33,29 @@ interface AgentsViewProps {
   onScanAgents: () => void;
   onFetchRealDiff: (agentId: string) => Promise<{ onDisk: boolean; lines: DiffLine[] } | null>;
   onCopyText: (text: string, label: string) => void;
+  onAddRuntime?: (payload: {
+    name: string;
+    kind: RuntimeKind;
+    endpoint: string;
+    protocol: RuntimeNode['protocol'];
+    defaultModel: string;
+    maxSlots: number;
+    workdir?: string;
+    capabilities?: string[];
+  }) => void;
+  onProbeRuntime?: (runtimeId: string) => void;
 }
 
 const EFFORTS: ReasoningEffort[] = ['off', 'low', 'medium', 'high'];
+
+const RUNTIME_KIND_META: Record<RuntimeKind, { label: string; tagCls: string }> = {
+  'local-cli': { label: '本机 CLI', tagCls: 'tag tag-accent' },
+  acp: { label: 'ACP 标准协议', tagCls: 'tag tag-cerulean' },
+  'docker-sandbox': { label: 'Docker Worktree 沙盒', tagCls: 'tag tag-jade' },
+  'local-llm': { label: '本机零外发推理', tagCls: 'tag tag-jade' },
+  'remote-node': { label: '远程 SSH / Tunnel 节点', tagCls: 'tag tag-ochre' },
+  'mcp-host': { label: 'MCP 工具宿主机', tagCls: 'tag' },
+};
 
 export const AgentsView: React.FC<AgentsViewProps> = ({
   state,
@@ -41,13 +68,34 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
   onScanAgents,
   onFetchRealDiff,
   onCopyText,
+  onAddRuntime,
+  onProbeRuntime,
 }) => {
+  const [activeTab, setActiveTab] = useState<'agents' | 'mesh'>('agents');
+  const [kindFilter, setKindFilter] = useState<RuntimeKind | 'all'>('all');
+  const [showAddRuntime, setShowAddRuntime] = useState(false);
+  const [rtName, setRtName] = useState('');
+  const [rtKind, setRtKind] = useState<RuntimeKind>('acp');
+  const [rtEndpoint, setRtEndpoint] = useState('http://127.0.0.1:7340/acp');
+  const [rtModel, setRtModel] = useState('group/coding-intent');
+  const [rtSlots, setRtSlots] = useState(4);
+
   const [search, setSearch] = useState('');
   const [selectedDiffAgentId, setSelectedDiffAgentId] = useState<string>(state.agents[0]?.id ?? 'claude-code');
   const [savingProfile, setSavingProfile] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
   const [newProfileDesc, setNewProfileDesc] = useState('');
   const [diskDiff, setDiskDiff] = useState<{ onDisk: boolean; lines: DiffLine[] } | null>(null);
+
+  const tenantRuntimes = useMemo(
+    () =>
+      state.runtimes.filter(
+        (r) =>
+          r.tenantId === state.activeTenantId &&
+          (kindFilter === 'all' || r.kind === kindFilter)
+      ),
+    [state.runtimes, state.activeTenantId, kindFilter]
+  );
 
   const filteredAgents = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -136,13 +184,218 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
           <button
             id="btn-save-profile-open"
             className="btn btn-primary"
-            onClick={() => setSavingProfile((v) => !v)}
+            onClick={() =>
+              activeTab === 'mesh' ? setShowAddRuntime(true) : setSavingProfile((v) => !v)
+            }
           >
             <Plus size={14} />
-            <span>保存当前方案</span>
+            <span>{activeTab === 'mesh' ? '注册新运行时' : '保存当前方案'}</span>
           </button>
         </div>
       </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 10 }}>
+        <div className="segmented" role="tablist" aria-label="运行时视图切换">
+          <button
+            id="tab-local-agents"
+            className={`segmented-btn ${activeTab === 'agents' ? 'active' : ''}`}
+            onClick={() => setActiveTab('agents')}
+          >
+            本机 Coding Agents ({state.agents.length})
+          </button>
+          <button
+            id="tab-runtime-mesh"
+            className={`segmented-btn ${activeTab === 'mesh' ? 'active' : ''}`}
+            onClick={() => setActiveTab('mesh')}
+          >
+            多运行时网格 · Runtime Mesh ({state.runtimes.filter((r) => r.tenantId === state.activeTenantId).length})
+          </button>
+        </div>
+
+        {activeTab === 'mesh' && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              className={`btn btn-sm ${kindFilter === 'all' ? 'btn-accent' : ''}`}
+              onClick={() => setKindFilter('all')}
+            >
+              全部类型
+            </button>
+            {(Object.keys(RUNTIME_KIND_META) as RuntimeKind[]).map((k) => (
+              <button
+                key={k}
+                className={`btn btn-sm ${kindFilter === k ? 'btn-accent' : ''}`}
+                onClick={() => setKindFilter(k)}
+              >
+                {RUNTIME_KIND_META[k].label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {activeTab === 'mesh' && (
+        <div style={{ marginBottom: 24 }}>
+          <div className="runtime-grid">
+            {tenantRuntimes.map((rt) => {
+              const kindMeta = RUNTIME_KIND_META[rt.kind];
+              const statusCls =
+                rt.status === 'online'
+                  ? 'tag tag-jade'
+                  : rt.status === 'busy'
+                    ? 'tag tag-cerulean'
+                    : rt.status === 'degraded'
+                      ? 'tag tag-ochre'
+                      : 'tag tag-cinnabar';
+              return (
+                <div key={rt.id} id={`runtime-card-${rt.id}`} className="runtime-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Server size={16} color="var(--accent)" />
+                      <strong style={{ fontSize: 13.5 }}>{rt.name}</strong>
+                    </div>
+                    <span className={statusCls}>{rt.status}</span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    <span className={kindMeta.tagCls}>{kindMeta.label}</span>
+                    <span className="tag tag-mono">隔离: {rt.isolation}</span>
+                    <span className="tag tag-mono">协议: {rt.protocol}</span>
+                  </div>
+
+                  <div style={{ fontSize: 12, fontFamily: 'var(--font-mono)', color: 'var(--ink-secondary)', wordBreak: 'break-all' }}>
+                    {rt.endpoint}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                    <span>默认模型：{rt.defaultModel}</span>
+                    <span className="tabular">
+                      槽位 {rt.activeSlots}/{rt.maxSlots} · {rt.latencyMs}ms
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {rt.capabilities.map((cap) => (
+                      <span key={cap} className="tag">
+                        {cap}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                      心跳：{rt.lastHeartbeat}
+                    </span>
+                    <button
+                      id={`btn-probe-${rt.id}`}
+                      className="btn btn-sm"
+                      onClick={() => onProbeRuntime?.(rt.id)}
+                    >
+                      <Activity size={13} />
+                      <span>Probe 探活</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {showAddRuntime && (
+            <div className="modal-backdrop" onClick={() => setShowAddRuntime(false)}>
+              <div
+                className="modal-panel"
+                style={{ maxWidth: 480, padding: 20 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>
+                  注册新运行时节点 ({state.activeTenantId})
+                </h3>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!rtName.trim()) return;
+                    onAddRuntime?.({
+                      name: rtName,
+                      kind: rtKind,
+                      endpoint: rtEndpoint,
+                      protocol:
+                        rtKind === 'acp'
+                          ? 'acp'
+                          : rtKind === 'mcp-host'
+                            ? 'mcp'
+                            : rtKind === 'remote-node'
+                              ? 'ssh-tunnel'
+                              : 'openai-chat',
+                      defaultModel: rtModel,
+                      maxSlots: rtSlots,
+                    });
+                    setRtName('');
+                    setShowAddRuntime(false);
+                  }}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+                >
+                  <input
+                    className="input"
+                    placeholder="运行时名称，如：Tokyo Docker Worktree Runner"
+                    value={rtName}
+                    onChange={(e) => setRtName(e.target.value)}
+                    required
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <label style={{ fontSize: 12 }}>
+                      运行时类型
+                      <select
+                        className="select"
+                        value={rtKind}
+                        onChange={(e) => setRtKind(e.target.value as RuntimeKind)}
+                      >
+                        {(Object.keys(RUNTIME_KIND_META) as RuntimeKind[]).map((k) => (
+                          <option key={k} value={k}>
+                            {RUNTIME_KIND_META[k].label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ fontSize: 12 }}>
+                      并发槽位上限
+                      <input
+                        className="input"
+                        type="number"
+                        min={1}
+                        value={rtSlots}
+                        onChange={(e) => setRtSlots(Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  <input
+                    className="input"
+                    placeholder="Endpoint (http://... / acp://... / unix://...)"
+                    value={rtEndpoint}
+                    onChange={(e) => setRtEndpoint(e.target.value)}
+                    required
+                  />
+                  <input
+                    className="input"
+                    placeholder="默认模型 Slug (如 group/coding-intent)"
+                    value={rtModel}
+                    onChange={(e) => setRtModel(e.target.value)}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                    <button type="button" className="btn" onClick={() => setShowAddRuntime(false)}>
+                      取消
+                    </button>
+                    <button type="submit" className="btn btn-primary">
+                      注册节点
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'agents' && (
+        <>
 
       {savingProfile && (
         <form
@@ -484,6 +737,8 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
             </pre>
           </div>
         </section>
+      )}
+        </>
       )}
     </div>
   );

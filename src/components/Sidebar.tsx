@@ -3,8 +3,11 @@ import {
   Activity,
   ArrowLeftRight,
   BookOpen,
+  Building2,
   Cpu,
   GitBranch,
+  Globe,
+  KanbanSquare,
   Layers,
   Moon,
   RotateCcw,
@@ -43,13 +46,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const activeProviders = state.providers.filter((p) => p.enabled).length;
   const activeMasks = state.maskRules.filter((r) => r.enabled).length;
+  const pendingHitl = state.approvals.filter(
+    (a) => a.tenantId === state.activeTenantId && a.status === 'pending'
+  ).length;
+  const tenantRuntimes = state.runtimes.filter(
+    (r) => r.tenantId === state.activeTenantId
+  ).length;
+  const activeTokens = state.scopedTokens.filter(
+    (t) => t.tenantId === state.activeTenantId && !t.revoked
+  ).length;
+
+  const collabItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
+    {
+      id: 'workspace',
+      label: '人机协作与项目',
+      icon: <KanbanSquare size={15} />,
+      badge: pendingHitl > 0 ? `${pendingHitl} 待审` : undefined,
+    },
+  ];
 
   const coreItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
     {
       id: 'agents',
-      label: 'Agent 控制中心',
+      label: '多运行时与 Agent',
       icon: <Cpu size={15} />,
-      badge: String(state.agents.length),
+      badge: `${state.agents.length}+${tenantRuntimes}`,
     },
     {
       id: 'providers',
@@ -63,20 +84,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <GitBranch size={15} />,
       badge: String(state.groups.length),
     },
-  ];
-
-  const infraItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
-    {
-      id: 'masking',
-      label: '隐私脱敏引擎',
-      icon: <ShieldCheck size={15} />,
-      badge: state.maskingEnabled ? `${activeMasks} 规则` : '已关',
-    },
     {
       id: 'gateway',
       label: '协议网关与中间件',
       icon: <ArrowLeftRight size={15} />,
       badge: `${state.middlewares.filter((m) => m.enabled).length}`,
+    },
+  ];
+
+  const infraItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
+    {
+      id: 'remote',
+      label: '远程访问与隧道',
+      icon: <Globe size={15} />,
+      badge: `${activeTokens} 令牌`,
+    },
+    {
+      id: 'tenants',
+      label: '多租户与安全治理',
+      icon: <Building2 size={15} />,
+      badge: state.activeRole,
+    },
+    {
+      id: 'masking',
+      label: '隐私脱敏引擎',
+      icon: <ShieldCheck size={15} />,
+      badge: state.maskingEnabled ? `${activeMasks} 规则` : '已关',
     },
     {
       id: 'insights',
@@ -95,54 +128,48 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onCloseMobile();
   };
 
+  const renderGroup = (
+    items: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[]
+  ) => (
+    <nav className="nav-list">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          id={`nav-${item.id}`}
+          className={`nav-item ${active === item.id ? 'active' : ''}`}
+          onClick={() => handleNav(item.id)}
+        >
+          <span className="nav-item-left">
+            {item.icon}
+            <span>{item.label}</span>
+          </span>
+          {item.badge && <span className="nav-badge tabular">{item.badge}</span>}
+        </button>
+      ))}
+    </nav>
+  );
+
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="主导航">
-      <div>
+      <div className="sidebar-nav-scroll">
         <div className="brand-row">
           <PicaLogo size={32} />
           <div className="brand-name">
             <span className="brand-title">
               灵鹊 <span className="brand-title-en">Pica</span>
             </span>
-            <span className="brand-sub">所有套餐 · 一池通用</span>
+            <span className="brand-sub">人机协作 · 多运行时网关</span>
           </div>
         </div>
 
-        <div className="nav-group-label">调度核心</div>
-        <nav className="nav-list">
-          {coreItems.map((item) => (
-            <button
-              key={item.id}
-              id={`nav-${item.id}`}
-              className={`nav-item ${active === item.id ? 'active' : ''}`}
-              onClick={() => handleNav(item.id)}
-            >
-              <span className="nav-item-left">
-                {item.icon}
-                <span>{item.label}</span>
-              </span>
-              {item.badge && <span className="nav-badge tabular">{item.badge}</span>}
-            </button>
-          ))}
-        </nav>
+        <div className="nav-group-label">协作与项目</div>
+        {renderGroup(collabItems)}
 
-        <div className="nav-group-label">安全与运维</div>
-        <nav className="nav-list">
-          {infraItems.map((item) => (
-            <button
-              key={item.id}
-              id={`nav-${item.id}`}
-              className={`nav-item ${active === item.id ? 'active' : ''}`}
-              onClick={() => handleNav(item.id)}
-            >
-              <span className="nav-item-left">
-                {item.icon}
-                <span>{item.label}</span>
-              </span>
-              {item.badge && <span className="nav-badge tabular">{item.badge}</span>}
-            </button>
-          ))}
-        </nav>
+        <div className="nav-group-label">运行时与调度</div>
+        {renderGroup(coreItems)}
+
+        <div className="nav-group-label">远程、安全与治理</div>
+        {renderGroup(infraItems)}
       </div>
 
       <div className="sidebar-footer">
@@ -154,10 +181,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {localGatewayLive ? '本地网关已直连' : '在线演练模式'}
               </span>
             </span>
-            <span className="tag tag-mono">v1.0</span>
+            <span className="tag tag-mono">v2.0</span>
           </div>
           <div className="gateway-addr" style={{ marginBottom: 8 }}>
-            127.0.0.1:{state.gatewayPort} · 4 协议互通
+            {state.remoteAccess.bindHost}:{state.gatewayPort} · {state.remoteAccess.mode}
           </div>
           {localGatewayLive ? (
             <button

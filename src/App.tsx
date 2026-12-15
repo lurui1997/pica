@@ -12,7 +12,10 @@ import { InsightsView } from './components/views/InsightsView';
 import { LibraryView } from './components/views/LibraryView';
 import { MaskingView } from './components/views/MaskingView';
 import { ProvidersView } from './components/views/ProvidersView';
+import { RemoteAccessView } from './components/views/RemoteAccessView';
 import { RoutingView } from './components/views/RoutingView';
+import { TenantsSecurityView } from './components/views/TenantsSecurityView';
+import { WorkspaceView } from './components/views/WorkspaceView';
 import { usePicaStore } from './store/usePicaStore';
 import type { NavSection } from './types/pica';
 
@@ -20,7 +23,7 @@ export const App: React.FC = () => {
   const store = usePicaStore();
   const { state } = store;
 
-  const [activeSection, setActiveSection] = useState<NavSection>('agents');
+  const [activeSection, setActiveSection] = useState<NavSection>('workspace');
   const [pickerAgentId, setPickerAgentId] = useState<string | null>(null);
   const [menuBarOpen, setMenuBarOpen] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
@@ -94,12 +97,28 @@ export const App: React.FC = () => {
           onOpenCommandPalette={() => setCmdOpen(true)}
           onOpenMobileSidebar={() => setMobileNavOpen(true)}
           onApplyProfile={store.applyProfile}
+          onSwitchTenant={store.switchTenant}
+          onSetActiveRole={store.setActiveRole}
         />
 
         <main
           className="workspace-content"
           style={{ paddingBottom: cliOpen ? 340 : 64 }}
         >
+          {activeSection === 'workspace' && (
+            <WorkspaceView
+              state={state}
+              onSelectProject={store.selectProject}
+              onCreateProject={store.createProject}
+              onUpdateProject={store.updateProject}
+              onCreateTask={store.createTask}
+              onMoveTaskStatus={store.moveTaskStatus}
+              onAddTaskComment={store.addTaskComment}
+              onDecideApproval={store.decideApproval}
+              onCopyText={handleCopy}
+            />
+          )}
+
           {activeSection === 'agents' && (
             <AgentsView
               state={state}
@@ -114,6 +133,10 @@ export const App: React.FC = () => {
               }}
               onFetchRealDiff={store.fetchRealAgentDiff}
               onCopyText={handleCopy}
+              onAddRuntime={store.addRuntime}
+              onProbeRuntime={(id) => {
+                void store.probeRuntime(id);
+              }}
             />
           )}
 
@@ -140,6 +163,26 @@ export const App: React.FC = () => {
               onUpdateStrategy={store.updateGroupStrategy}
               onUpdateIntentTarget={store.updateIntentRuleTarget}
               onSetProviderHealth={store.setProviderHealth}
+            />
+          )}
+
+          {activeSection === 'remote' && (
+            <RemoteAccessView
+              state={state}
+              onUpdateRemoteAccess={store.updateRemoteAccess}
+              onIssueToken={store.issueScopedToken}
+              onRevokeToken={store.revokeScopedToken}
+              onCopyText={handleCopy}
+            />
+          )}
+
+          {activeSection === 'tenants' && (
+            <TenantsSecurityView
+              state={state}
+              onSwitchTenant={store.switchTenant}
+              onSetActiveRole={store.setActiveRole}
+              onCreateTenant={store.createTenant}
+              onUpdateTenantPolicy={store.updateTenantPolicy}
             />
           )}
 

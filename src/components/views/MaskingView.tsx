@@ -134,7 +134,14 @@ export const MaskingView: React.FC<MaskingViewProps> = ({
             回复与工具调用参数里再流式换回原值；同一值占位符恒定，提示词缓存与思考签名零破坏。
           </p>
         </div>
-        <div className="page-hero-actions">
+        <div className="page-hero-actions" style={{ flexWrap: 'wrap' }}>
+          {state.tenants.find((t) => t.id === state.activeTenantId)?.securityPolicy
+            .enforcePrivacyMasking && (
+            <span className="policy-lock-pill">
+              <Lock size={12} />
+              <span>合规租户已强制锁定开启</span>
+            </span>
+          )}
           <div className="surface-card" style={{ padding: '7px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <ShieldCheck size={15} color={state.maskingEnabled ? 'var(--jade)' : 'var(--ink-muted)'} />
             <span style={{ fontSize: 13, fontWeight: 600 }}>

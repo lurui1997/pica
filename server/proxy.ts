@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
 import { applyMiddlewaresToPayload } from '../src/engine/protocol';
+import { evaluateProjectBudget } from '../src/engine/rbac';
 import { splitModelSlug } from '../src/engine/routing';
 import type { PicaState, ProviderItem, WireProtocol } from '../src/types/pica';
 import type { GatewayRouter } from './router';
+import type { RequestSecurityContext } from './security';
 import type { PicaLocalStore } from './storage';
 import {
   createPassthroughSseUnmasker,
@@ -107,10 +109,65 @@ export async function handleGatewayProxy(
   rawBody: Record<string, unknown>,
   store: PicaLocalStore,
   router: GatewayRouter,
-  urlModel?: string
+  urlModel?: string,
+  secCtx?: RequestSecurityContext
 ): Promise<void> {
-  const state = store.getHydratedState();
+  const effectiveTenantId = secCtx?.tenantId || store.getConfig().activeTenantId;
+  const state = store.getHydratedState(effectiveTenantId);
   const caller = detectCallerAgent(req, state);
+  const tenant = state.tenants.find((t) => t.id === effectiveTenantId);
+  const effectiveProjectId = secCtx?.projectId || state.activeProjectId;
+  const project = state.projects.find(
+    (p) => p.id === effectiveProjectId && p.tenantId === effectiveTenantId
+  );
+
+  // 0. Budget Circuit-Breaker Check (Project / Tenant / Scoped Token)
+  const budgetEval = evaluateProjectBudget(project, tenant);
+  if (budgetEval.blocked) {
+    store.recordSecurityAudit({
+      id: `aud-${Date.now().toString(36)}`,
+      timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      tenantId: effectiveTenantId,
+      actor: secCtx?.actor || caller.name,
+      actorRole: secCtx?.actorRole || state.activeRole,
+      action: 'budget:exceeded',
+      target: project ? project.name : effectiveTenantId,
+      sourceIp: secCtx?.sourceIp || '127.0.0.1',
+      outcome: 'deny',
+      detail: budgetEval.reason || '已超过项目或租户预算上限',
+    });
+    return sendJsonError(res, 402, {
+      error: {
+        type: 'pica_budget_exceeded',
+        message: budgetEval.reason || 'Project or tenant budget exceeded.',
+      },
+    });
+  }
+
+  if (
+    secCtx?.token &&
+    secCtx.token.dailyBudgetUsd > 0 &&
+    secCtx.token.spendTodayUsd >= secCtx.token.dailyBudgetUsd
+  ) {
+    store.recordSecurityAudit({
+      id: `aud-${Date.now().toString(36)}`,
+      timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      tenantId: effectiveTenantId,
+      actor: secCtx.token.name,
+      actorRole: 'token',
+      action: 'token_budget:exceeded',
+      target: secCtx.token.id,
+      sourceIp: secCtx.sourceIp,
+      outcome: 'deny',
+      detail: `令牌「${secCtx.token.name}」日预算已耗尽 ($${secCtx.token.spendTodayUsd.toFixed(2)} / $${secCtx.token.dailyBudgetUsd.toFixed(2)})`,
+    });
+    return sendJsonError(res, 402, {
+      error: {
+        type: 'pica_token_budget_exceeded',
+        message: `Scoped token "${secCtx.token.name}" reached its daily budget cap.`,
+      },
+    });
+  }
 
   // 1. Run enabled onRequest middlewares
   const mwResult = applyMiddlewaresToPayload(rawBody, state.middlewares);
@@ -120,13 +177,16 @@ export async function handleGatewayProxy(
     });
   }
 
-  // 2. Deep privacy masking before anything leaves local memory
+  // 2. Deep privacy masking before anything leaves local memory (respects tenant forced baseline)
+  const effectiveMaskingEnabled =
+    state.maskingEnabled || Boolean(tenant?.securityPolicy.enforcePrivacyMasking);
+
   const maskRes = maskDeepObject(
     mwResult.outputBody,
     state.maskRules,
     state.customMaskWords,
     state.neverMaskList,
-    state.maskingEnabled
+    effectiveMaskingEnabled
   );
 
   const maskCount = maskRes.findings.reduce((sum, f) => sum + f.occurrences, 0);
@@ -172,7 +232,7 @@ export async function handleGatewayProxy(
   const firstUserMsg = unifiedReq.messages.find((m) => m.role === 'user')?.text ?? '';
   const fingerprint = crypto
     .createHash('sha1')
-    .update(`${caller.id}:${requestedModel}:${firstUserMsg.slice(0, 120)}`)
+    .update(`${effectiveTenantId}:${caller.id}:${requestedModel}:${firstUserMsg.slice(0, 120)}`)
     .digest('hex')
     .slice(0, 12);
 
@@ -202,13 +262,13 @@ export async function handleGatewayProxy(
       continue;
     }
 
-    const apiKey = store.pickProviderKey(provider.id);
+    const apiKey = store.pickProviderKey(provider.id, effectiveTenantId);
     if (provider.kind !== 'local' && !apiKey) {
       lastErrorStatus = 401;
       lastErrorBody = {
         error: {
           type: 'pica_missing_provider_key',
-          message: `供应商 ${provider.name} (${provider.id}) 尚未配置密钥。请运行 "pica provider add ${provider.id} <key>" 或在网页「套餐与供应商池」中填写密钥。`,
+          message: `租户 ${effectiveTenantId} 下的供应商 ${provider.name} (${provider.id}) 尚未配置可用密钥。请运行 "pica provider add ${provider.id} <key>" 或在网页「套餐与供应商池」中填写密钥。`,
         },
       };
       failoverCount += 1;
@@ -323,6 +383,8 @@ export async function handleGatewayProxy(
         'x-pica-routed-model': candidateSlug,
         'x-pica-failover-count': String(failoverCount),
         'x-pica-masked-count': String(maskCount),
+        'x-pica-tenant': effectiveTenantId,
+        ...(project ? { 'x-pica-project': project.id } : {}),
       });
 
       const sseTranslator =
@@ -386,6 +448,12 @@ export async function handleGatewayProxy(
         reasoningTokens: usage.reasoningTokens,
         costUsd,
       });
+      store.recordScopedSpend({
+        tenantId: effectiveTenantId,
+        projectId: project?.id,
+        tokenId: secCtx?.token?.id,
+        costUsd,
+      });
       return;
     }
 
@@ -423,6 +491,12 @@ export async function handleGatewayProxy(
       reasoningTokens: usage.reasoningTokens,
       costUsd,
     });
+    store.recordScopedSpend({
+      tenantId: effectiveTenantId,
+      projectId: project?.id,
+      tokenId: secCtx?.token?.id,
+      costUsd,
+    });
 
     res.writeHead(200, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -430,6 +504,8 @@ export async function handleGatewayProxy(
       'x-pica-routed-model': candidateSlug,
       'x-pica-failover-count': String(failoverCount),
       'x-pica-masked-count': String(maskCount),
+      'x-pica-tenant': effectiveTenantId,
+      ...(project ? { 'x-pica-project': project.id } : {}),
     });
     res.end(JSON.stringify(finalPayload));
     return;

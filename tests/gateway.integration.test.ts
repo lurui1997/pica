@@ -360,8 +360,256 @@ async function runIntegrationTests() {
     const claudeAgent = finalState.agents.find((a) => a.id === 'claude-code')!;
     assert.ok(claudeAgent.requestsToday >= 3, 'Real telemetry must count proxied requests');
 
+    // Restore api_keys action to 'mask' for subsequent v2 gateway tests
+    await fetch(`${pica.baseUrl}/api/masking`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        rulePatch: { ruleId: 'api_keys', enabled: true, action: 'mask' },
+      }),
+    });
+
+    // 8. RBAC Enforcement: viewer cannot mutate projects or decide HITL approvals
+    const viewerProjRes = await fetch(`${pica.baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pica-role': 'viewer',
+      },
+      body: JSON.stringify({ name: 'Unauthorized Viewer Proj' }),
+    });
+    assert.equal(viewerProjRes.status, 403, 'Viewer must receive 403 on project creation');
+
+    const viewerAprRes = await fetch(`${pica.baseUrl}/api/approvals/apr-01/decide`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pica-role': 'viewer',
+      },
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    assert.equal(viewerAprRes.status, 403, 'Viewer must receive 403 on HITL decision');
+
+    // 9. Scoped Token lifecycle: issuance (one-time plaintext), Bearer gateway invoke, scope deny, revocation -> 401
+    const issueTokRes = await fetch(`${pica.baseUrl}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Integration Test Runner',
+        tenantId: 'tenant-atelier',
+        projectId: 'proj-pica-core',
+        role: 'developer',
+        scopes: ['gateway:invoke', 'projects:read'],
+        dailyBudgetUsd: 20,
+      }),
+    });
+    assert.equal(issueTokRes.status, 200);
+    const issued = (await issueTokRes.json()) as {
+      token: { id: string; prefix: string };
+      plainToken: string;
+    };
+    assert.ok(issued.plainToken.startsWith('pica_tok_'));
+
+    const stateAfterIssue = await (await fetch(`${pica.baseUrl}/api/state`)).text();
+    assert.ok(!stateAfterIssue.includes(issued.plainToken), 'Plain token must NEVER appear in /api/state');
+
+    const tokProxyOk = await fetch(`${pica.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${issued.plainToken}`,
+      },
+      body: JSON.stringify({
+        model: 'deepseek/deepseek-v4-pro',
+        messages: [{ role: 'user', content: 'Hello via Scoped Token' }],
+      }),
+    });
+    assert.equal(tokProxyOk.status, 200, 'Scoped token with gateway:invoke must succeed');
+
+    const tokScopeDeny = await fetch(`${pica.baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${issued.plainToken}`,
+      },
+      body: JSON.stringify({ name: 'Should fail scope check' }),
+    });
+    assert.equal(tokScopeDeny.status, 403, 'Token lacking projects:write scope must receive 403');
+
+    // Also create an admin token kept active for CIDR test, then revoke first token
+    const adminTokRes = await fetch(`${pica.baseUrl}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Proxy Remote Admin Runner',
+        tenantId: 'tenant-atelier',
+        role: 'developer',
+        scopes: ['gateway:invoke'],
+        dailyBudgetUsd: 20,
+      }),
+    });
+    const adminTok = (await adminTokRes.json()) as { plainToken: string };
+
+    const revokeRes = await fetch(`${pica.baseUrl}/api/tokens/${issued.token.id}`, {
+      method: 'DELETE',
+    });
+    assert.equal(revokeRes.status, 200);
+
+    const revokedUse = await fetch(`${pica.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${issued.plainToken}`,
+      },
+      body: JSON.stringify({
+        model: 'deepseek/deepseek-v4-pro',
+        messages: [{ role: 'user', content: 'After revocation' }],
+      }),
+    });
+    assert.equal(revokedUse.status, 401, 'Revoked token must immediately fail with 401');
+
+    // 10. Multi-Tenant isolation & mandatory privacy masking lock (tenant-finsec)
+    const unlockDeny = await fetch(`${pica.baseUrl}/api/masking`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pica-tenant': 'tenant-finsec',
+      },
+      body: JSON.stringify({ maskingEnabled: false }),
+    });
+    assert.equal(unlockDeny.status, 403, 'Regulated tenant must lock privacy masking ON');
+
+    const crossTenantKeyLeakTest = await fetch(`${pica.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pica-tenant': 'tenant-finsec',
+      },
+      body: JSON.stringify({
+        model: 'deepseek/deepseek-v4-pro',
+        messages: [{ role: 'user', content: 'Must not use atelier key' }],
+      }),
+    });
+    assert.equal(
+      crossTenantKeyLeakTest.status,
+      401,
+      'Isolated tenant must not fall back to default/atelier provider key'
+    );
+
+    const crossTenantTokenDeny = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: {
+        Authorization: `Bearer ${adminTok.plainToken}`,
+        'x-pica-tenant': 'tenant-finsec',
+      },
+    });
+    assert.equal(crossTenantTokenDeny.status, 403, 'Atelier token must fail cross-tenant check');
+
+    // 11. Remote CIDR allowlist & proxy boundary enforcement
+    await fetch(`${pica.baseUrl}/api/remote`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'cloudflare-tunnel',
+        requireBearerForRemote: true,
+        tlsTerminatedByProxy: true,
+        allowedCidrs: ['127.0.0.1/32', '192.168.10.0/24'],
+      }),
+    });
+
+    const cidrBlocked = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: { 'x-forwarded-for': '203.0.113.42' },
+    });
+    assert.equal(cidrBlocked.status, 403, 'Disallowed remote CIDR IP must receive 403');
+
+    const remoteMissingBearer = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: { 'x-forwarded-for': '192.168.10.5' },
+    });
+    assert.equal(remoteMissingBearer.status, 401, 'Allowed remote CIDR without Bearer must receive 401');
+
+    const remoteWithBearerOk = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: {
+        'x-forwarded-for': '192.168.10.5',
+        Authorization: `Bearer ${adminTok.plainToken}`,
+      },
+    });
+    assert.equal(remoteWithBearerOk.status, 200, 'Allowed remote CIDR with valid Scoped Token must succeed');
+
+    // Reset remote back to local-only
+    await fetch(`${pica.baseUrl}/api/remote`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'local-only', tlsTerminatedByProxy: false }),
+    });
+
+    // 12. Project budget circuit-breaker (HTTP 402)
+    await fetch(`${pica.baseUrl}/api/projects/proj-pica-core`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dailyBudgetUsd: 5 }),
+    });
+    const budgetBlocked = await fetch(`${pica.baseUrl}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-pica-project': 'proj-pica-core',
+      },
+      body: JSON.stringify({
+        model: 'deepseek/deepseek-v4-pro',
+        messages: [{ role: 'user', content: 'Over budget check' }],
+      }),
+    });
+    assert.equal(budgetBlocked.status, 402, 'Exceeded project budget must return 402');
+
+    // 13. High-risk task creation -> HITL approval decision -> Audit Log & real Runtime Probe
+    const createTaskRes = await fetch(`${pica.baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'proj-pica-core',
+        title: 'Integration HITL Task',
+        riskLevel: 'high',
+        runtimeId: 'rt-claude-local',
+        actionType: 'git_push',
+      }),
+    });
+    assert.equal(createTaskRes.status, 200);
+    const taskPayload = (await createTaskRes.json()) as {
+      createdApproval: { id: string };
+      task: { id: string; status: string };
+    };
+    assert.equal(taskPayload.task.status, 'awaiting_approval');
+
+    const decideRes = await fetch(
+      `${pica.baseUrl}/api/approvals/${taskPayload.createdApproval.id}/decide`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: 'approve', note: 'Verified in integration suite' }),
+      }
+    );
+    assert.equal(decideRes.status, 200);
+    const decideState = (await decideRes.json()) as {
+      tasks: Array<{ id: string; status: string }>;
+      securityAudit: Array<{ action: string; outcome: string }>;
+    };
+    assert.equal(
+      decideState.tasks.find((t) => t.id === taskPayload.task.id)?.status,
+      'completed'
+    );
+    assert.ok(
+      decideState.securityAudit.some((e) => e.action === 'approval:approve' && e.outcome === 'allow')
+    );
+
+    const probeRes = await fetch(`${pica.baseUrl}/api/runtimes/rt-claude-local/probe`, {
+      method: 'POST',
+    });
+    assert.equal(probeRes.status, 200);
+    const probeJson = (await probeRes.json()) as { ok: boolean; status: string };
+    assert.equal(probeJson.ok, true);
+    assert.equal(probeJson.status, 'online');
+
     console.log(
-      '✓ All Pica local gateway integration tests passed (cross-protocol, split SSE unmasking, 429 failover, 503 block, atomic disk configs, 0600 secrets, telemetry).'
+      '✓ All Pica v2 local gateway integration tests passed (v1 proxy/failover/unmasking/disk + v2 RBAC/tokens/multi-tenant/CIDR/budget/HITL/runtime probe).'
     );
   } finally {
     await pica.close();

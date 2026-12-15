@@ -1,4 +1,5 @@
 import { PROVIDER_PRESETS } from '../src/data/seed';
+import type { ScopedAccessToken, TenantRole, TokenScope } from '../src/types/pica';
 import {
   applyAgentModelOnDisk,
   restoreAgentConfigOnDisk,
@@ -6,6 +7,7 @@ import {
 } from './agentConfig';
 import { createPicaServer } from './index';
 import { syncLibraryToDisk } from './librarySync';
+import { issueScopedTokenMaterial } from './security';
 import { PicaLocalStore } from './storage';
 
 const ALIAS_MAP: Record<string, string> = {
@@ -25,7 +27,7 @@ const ALIAS_MAP: Record<string, string> = {
 
 function printHelp() {
   console.log(`
-灵鹊 Pica CLI — 所有 AI 套餐，一池通用
+灵鹊 Pica CLI v2.0 — 人机协作、多运行时调度与零信任协议网关
 
 用法：
   pica start [--port=3425] [--lan]             启动本地协议网关与控制台 (127.0.0.1:3425)
@@ -36,6 +38,12 @@ function printHelp() {
   pica use <focus|budget|max|offline>          一键切换全局方案并同步写入本机 Agent 配置
   pica quota                                   查看所有供应商密钥状态、额度窗口与健康状态
   pica sync                                    将统一资料库中的指令与 MCP 写入各 Agent
+  pica tenant ls                               查看多租户组织及安全合规策略基线
+  pica project ls                              查看所有协同项目、仓库与预算熔断状态
+  pica runtime ls                              查看多运行时网格节点（CLI/ACP/Docker/Local/Remote）
+  pica token ls                                查看远程访问 Scoped Token 列表与状态
+  pica token create <name> [--tenant=] [--scopes=] 签发一次性 Scoped Bearer Token
+  pica token revoke <tokenId>                  立即吊销指定远程访问令牌
   pica doctor                                  检查本地网关端口、配置目录与已安装 Agent 状态
 `);
 }
@@ -256,6 +264,121 @@ async function main() {
     console.log(`  • 已配置可用源：${configuredKeys.map((p) => p.id).join(', ') || '无（运行 pica provider add <id> <key>）'}`);
     console.log(`  • 本机检测到 Agent (${installed.length})：${installed.map((a) => a.name).join(', ') || '暂未检测到 CLI，可直接写入配置'}`);
     return;
+  }
+
+  if (sub === 'tenant' && (args[1] === 'ls' || !args[1])) {
+    const state = store.getHydratedState();
+    console.log(`${'TENANT ID'.padEnd(18)} ${'TIER'.padEnd(11)} ${'MASK LOCK'.padEnd(10)} ${'BUDGET'.padEnd(18)} NAME`);
+    console.log('─'.repeat(84));
+    for (const t of state.tenants) {
+      const activeMark = t.id === state.activeTenantId ? '*' : ' ';
+      console.log(
+        `${activeMark}${t.id.padEnd(17)} ${t.tier.padEnd(11)} ${(t.securityPolicy.enforcePrivacyMasking ? 'locked' : 'flex').padEnd(10)} $${t.spendMonthUsd.toFixed(1)}/$${t.monthlyBudgetUsd}`.padEnd(
+          60
+        ) + ` ${t.name}`
+      );
+    }
+    return;
+  }
+
+  if (sub === 'project' && (args[1] === 'ls' || !args[1])) {
+    const state = store.getHydratedState();
+    console.log(`${'KEY'.padEnd(8)} ${'TENANT'.padEnd(16)} ${'TODAY BUDGET'.padEnd(18)} ${'GROUP'.padEnd(16)} NAME`);
+    console.log('─'.repeat(84));
+    for (const p of state.projects) {
+      console.log(
+        `${p.key.padEnd(8)} ${p.tenantId.padEnd(16)} $${p.spendTodayUsd.toFixed(2)}/$${p.dailyBudgetUsd}`.padEnd(
+          44
+        ) + `${p.routingGroupId.padEnd(16)} ${p.name}`
+      );
+    }
+    return;
+  }
+
+  if (sub === 'runtime' && (args[1] === 'ls' || !args[1])) {
+    const state = store.getHydratedState();
+    console.log(`${'ID'.padEnd(18)} ${'KIND'.padEnd(16)} ${'STATUS'.padEnd(10)} ${'LAT'.padEnd(7)} ENDPOINT`);
+    console.log('─'.repeat(88));
+    for (const r of state.runtimes) {
+      console.log(
+        `${r.id.padEnd(18)} ${r.kind.padEnd(16)} ${r.status.padEnd(10)} ${`${r.latencyMs}ms`.padEnd(7)} ${r.endpoint}`
+      );
+    }
+    return;
+  }
+
+  if (sub === 'token') {
+    const action = args[1]?.toLowerCase() ?? 'ls';
+    if (action === 'ls') {
+      const state = store.getHydratedState();
+      console.log(`${'TOKEN ID'.padEnd(20)} ${'TENANT'.padEnd(16)} ${'ROLE'.padEnd(12)} ${'STATUS'.padEnd(9)} SCOPES`);
+      console.log('─'.repeat(88));
+      for (const tok of state.scopedTokens) {
+        console.log(
+          `${tok.id.padEnd(20)} ${tok.tenantId.padEnd(16)} ${tok.role.padEnd(12)} ${(tok.revoked ? 'revoked' : 'active').padEnd(9)} ${tok.scopes.join(',')}`
+        );
+      }
+      return;
+    }
+
+    if (action === 'create' && args[2]) {
+      const name = args[2];
+      const tenantFlag = args.find((a) => a.startsWith('--tenant='))?.split('=')[1];
+      const projectFlag = args.find((a) => a.startsWith('--project='))?.split('=')[1];
+      const roleFlag = (args.find((a) => a.startsWith('--role='))?.split('=')[1] ||
+        'developer') as TenantRole;
+      const scopesFlag = args.find((a) => a.startsWith('--scopes='))?.split('=')[1];
+      const scopes: TokenScope[] = scopesFlag
+        ? (scopesFlag.split(',').filter(Boolean) as TokenScope[])
+        : ['gateway:invoke', 'projects:read'];
+
+      const { plainToken, prefix, tokenHash } = issueScopedTokenMaterial();
+      const cfg = store.getConfig();
+      const id = `tok-${Date.now().toString(36)}`;
+      const newToken: ScopedAccessToken = {
+        id,
+        name,
+        prefix,
+        tenantId: tenantFlag || cfg.activeTenantId,
+        projectId: projectFlag,
+        role: roleFlag,
+        scopes,
+        createdBy: 'cli-operator',
+        createdAt: new Date().toISOString().slice(0, 10),
+        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+        dailyBudgetUsd: 15,
+        spendTodayUsd: 0,
+        revoked: false,
+      };
+      store.saveScopedTokenHash(newToken.id, tokenHash);
+      store.updateConfig((c) => {
+        c.scopedTokens = [newToken, ...c.scopedTokens];
+      });
+      console.log(`✓ 已签发 Scoped Token：${newToken.id} (${newToken.name})`);
+      console.log(`  归属租户：${newToken.tenantId} · 角色：${newToken.role} · 作用域：${newToken.scopes.join(', ')}`);
+      console.log(`  一次性明文凭证（仅本次显示，服务端仅存 SHA-256 哈希）：`);
+      console.log(`  ${plainToken}`);
+      return;
+    }
+
+    if (action === 'revoke' && args[2]) {
+      const tokenId = args[2];
+      let matched = false;
+      store.updateConfig((c) => {
+        c.scopedTokens = c.scopedTokens.map((t) => {
+          if (t.id !== tokenId) return t;
+          matched = true;
+          return { ...t, revoked: true };
+        });
+      });
+      if (!matched) {
+        console.error(`未找到 Token: ${tokenId}`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`✓ 已立即吊销令牌 ${tokenId}`);
+      return;
+    }
   }
 
   const targetAgentId = ALIAS_MAP[sub];

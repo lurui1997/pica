@@ -25,9 +25,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const items = useMemo(() => {
     const base = [
-      { id: 'nav-agents', group: '导航', label: '前往 · Agent 控制中心', run: () => onNavigate('agents') },
+      { id: 'nav-workspace', group: '导航', label: '前往 · 人机协作与项目管理', run: () => onNavigate('workspace') },
+      { id: 'nav-agents', group: '导航', label: '前往 · 多运行时与 Agent 中心', run: () => onNavigate('agents') },
       { id: 'nav-providers', group: '导航', label: '前往 · 套餐与供应商池', run: () => onNavigate('providers') },
       { id: 'nav-routing', group: '导航', label: '前往 · 智能路由实验室', run: () => onNavigate('routing') },
+      { id: 'nav-remote', group: '导航', label: '前往 · 零信任远程访问与隧道', run: () => onNavigate('remote') },
+      { id: 'nav-tenants', group: '导航', label: '前往 · 多租户隔离与安全治理', run: () => onNavigate('tenants') },
       { id: 'nav-masking', group: '导航', label: '前往 · 隐私脱敏引擎', run: () => onNavigate('masking') },
       { id: 'nav-gateway', group: '导航', label: '前往 · 协议网关与中间件', run: () => onNavigate('gateway') },
       { id: 'nav-insights', group: '导航', label: '前往 · 用量与额度洞察', run: () => onNavigate('insights') },

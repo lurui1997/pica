@@ -25,11 +25,15 @@ export function executePicaCli(rawInput: string, state: PicaState): CliExecution
   if (sub === 'help' || sub === '--help' || sub === '-h') {
     return {
       lines: [
-        '灵鹊 Pica CLI v1.0.0 — 所有 AI 套餐，一池通用',
+        '灵鹊 Pica CLI v2.0.0 — 人机协作、多运行时调度与零信任协议网关',
         '',
         '常用命令：',
         '  pica ls                                   查看所有已安装 Agent 及其当前模型',
         '  pica quota                                查看订阅额度窗口与 API 余额',
+        '  pica tenant ls                            查看多租户组织及合规策略锁',
+        '  pica project ls                           查看协同项目与日/月预算消耗',
+        '  pica runtime ls                           查看多运行时网格节点与延迟',
+        '  pica token ls                             查看远程 Scoped Token 与状态',
         '  pica <agent> <provider/model>             为指定 Agent 切换模型（如 pica codex deepseek/deepseek-v4-pro）',
         '  pica group ls                             列出所有智能路由组与策略',
         '  pica use <focus|budget|max|offline>       一键切换全局方案 (Profile)',
@@ -38,6 +42,38 @@ export function executePicaCli(rawInput: string, state: PicaState): CliExecution
         '  pica clear                                清空终端输出',
       ],
     };
+  }
+
+  if (sub === 'tenant' && (cmd[1] === 'ls' || !cmd[1])) {
+    const rows = state.tenants.map(
+      (t) =>
+        `${t.id === state.activeTenantId ? '*' : ' '}${t.id.padEnd(16)} [${t.tier.padEnd(9)}] 脱敏锁=${t.securityPolicy.enforcePrivacyMasking ? 'ON ' : 'OFF'} 月耗 $${t.spendMonthUsd.toFixed(1)}/$${t.monthlyBudgetUsd} · ${t.name}`
+    );
+    return { lines: ['多租户隔离域：', ...rows] };
+  }
+
+  if (sub === 'project' && (cmd[1] === 'ls' || !cmd[1])) {
+    const rows = state.projects.map(
+      (p) =>
+        `${p.key.padEnd(6)} ${p.tenantId.padEnd(15)} 日耗 $${p.spendTodayUsd.toFixed(2)}/$${p.dailyBudgetUsd} · ${p.name}`
+    );
+    return { lines: ['协同项目列表：', ...rows] };
+  }
+
+  if (sub === 'runtime' && (cmd[1] === 'ls' || !cmd[1])) {
+    const rows = state.runtimes.map(
+      (r) =>
+        `${r.id.padEnd(16)} [${r.kind.padEnd(14)}] ${r.status.padEnd(8)} ${`${r.latencyMs}ms`.padEnd(6)} ${r.endpoint}`
+    );
+    return { lines: ['多运行时网格节点：', ...rows] };
+  }
+
+  if (sub === 'token' && (cmd[1] === 'ls' || !cmd[1])) {
+    const rows = state.scopedTokens.map(
+      (t) =>
+        `${t.id.padEnd(18)} ${t.tenantId.padEnd(15)} ${t.role.padEnd(10)} ${t.revoked ? 'revoked' : 'active '} ${t.scopes.join(',')}`
+    );
+    return { lines: ['Scoped Access Tokens：', ...rows] };
   }
 
   if (sub === 'ls') {

@@ -9,9 +9,12 @@ export type ReasoningEffort = 'off' | 'low' | 'medium' | 'high';
 export type ConfigFormat = 'json' | 'toml' | 'yaml';
 
 export type NavSection =
+  | 'workspace'
   | 'agents'
   | 'providers'
   | 'routing'
+  | 'remote'
+  | 'tenants'
   | 'masking'
   | 'gateway'
   | 'insights'
@@ -204,6 +207,220 @@ export interface LibrarySkill {
   enabled: boolean;
 }
 
+export type TenantRole = 'owner' | 'admin' | 'maintainer' | 'developer' | 'viewer';
+
+export type RbacPermission =
+  | 'workspace:read'
+  | 'projects:write'
+  | 'tasks:write'
+  | 'approvals:decide'
+  | 'runtimes:manage'
+  | 'providers:manage'
+  | 'remote:manage'
+  | 'security:manage'
+  | 'gateway:invoke';
+
+export interface TenantSecurityPolicy {
+  enforcePrivacyMasking: boolean;
+  blockUnmaskedSecrets: boolean;
+  isolateProviderSecrets: boolean;
+  requireApprovalForHighRisk: boolean;
+  maxMonthlyBudgetUsd: number;
+  allowedCidrs: string[];
+  sessionTimeoutMin: number;
+}
+
+export interface TenantMember {
+  id: string;
+  name: string;
+  email: string;
+  role: TenantRole;
+  title: string;
+  lastActive: string;
+}
+
+export interface TenantItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  tier: 'standard' | 'regulated';
+  monthlyBudgetUsd: number;
+  spendMonthUsd: number;
+  securityPolicy: TenantSecurityPolicy;
+  members: TenantMember[];
+}
+
+export type RuntimeKind =
+  | 'local-cli'
+  | 'acp'
+  | 'docker-sandbox'
+  | 'local-llm'
+  | 'remote-node'
+  | 'mcp-host';
+
+export type RuntimeStatus = 'online' | 'busy' | 'degraded' | 'offline';
+
+export interface RuntimeNode {
+  id: string;
+  tenantId: string;
+  name: string;
+  kind: RuntimeKind;
+  endpoint: string;
+  protocol: WireProtocol | 'acp' | 'mcp' | 'ssh-tunnel';
+  defaultModel: string;
+  status: RuntimeStatus;
+  latencyMs: number;
+  activeSlots: number;
+  maxSlots: number;
+  workdir?: string;
+  capabilities: string[];
+  lastHeartbeat: string;
+  isolation: 'host' | 'worktree' | 'container' | 'remote-vm';
+}
+
+export interface ProjectItem {
+  id: string;
+  tenantId: string;
+  name: string;
+  key: string;
+  description: string;
+  repoUrl: string;
+  defaultBranch: string;
+  workdir: string;
+  routingGroupId: string;
+  boundRuntimeIds: string[];
+  boundInstructionIds: string[];
+  boundMcpIds: string[];
+  dailyBudgetUsd: number;
+  spendTodayUsd: number;
+  monthlyBudgetUsd: number;
+  spendMonthUsd: number;
+  status: 'active' | 'paused';
+  leadHuman: string;
+}
+
+export type TaskStatus =
+  | 'backlog'
+  | 'in_progress'
+  | 'awaiting_approval'
+  | 'changes_requested'
+  | 'completed';
+
+export type TaskRiskLevel = 'low' | 'medium' | 'high';
+
+export interface TaskComment {
+  id: string;
+  author: string;
+  authorKind: 'human' | 'ai' | 'system';
+  roleLabel: string;
+  content: string;
+  timestamp: string;
+}
+
+export interface CollabTask {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  riskLevel: TaskRiskLevel;
+  humanOwner: string;
+  runtimeId: string;
+  branchName: string;
+  worktreePath: string;
+  estimatedCostUsd: number;
+  updatedAt: string;
+  comments: TaskComment[];
+}
+
+export type ApprovalActionType =
+  | 'git_push'
+  | 'prod_migration'
+  | 'shell_exec'
+  | 'secret_access'
+  | 'budget_override';
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'taken_over';
+
+export interface ApprovalRequest {
+  id: string;
+  tenantId: string;
+  projectId: string;
+  taskId: string;
+  title: string;
+  runtimeId: string;
+  runtimeName: string;
+  actionType: ApprovalActionType;
+  riskLevel: TaskRiskLevel;
+  summary: string;
+  diffPreview: string;
+  status: ApprovalStatus;
+  requestedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionNote?: string;
+}
+
+export type RemoteExposureMode =
+  | 'local-only'
+  | 'lan-cidr'
+  | 'tailscale'
+  | 'cloudflare-tunnel'
+  | 'ssh-reverse';
+
+export type TokenScope =
+  | 'gateway:invoke'
+  | 'projects:read'
+  | 'projects:write'
+  | 'approvals:decide'
+  | 'runtimes:manage'
+  | 'admin';
+
+export interface RemoteAccessConfig {
+  mode: RemoteExposureMode;
+  bindHost: string;
+  publicEndpoint: string;
+  requireBearerForRemote: boolean;
+  tlsTerminatedByProxy: boolean;
+  allowedCidrs: string[];
+  tailscaleHostname: string;
+  cloudflareTunnelName: string;
+  sshBastionHost: string;
+  rateLimitRpm: number;
+}
+
+export interface ScopedAccessToken {
+  id: string;
+  name: string;
+  prefix: string;
+  tenantId: string;
+  projectId?: string;
+  role: TenantRole;
+  scopes: TokenScope[];
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt?: string;
+  dailyBudgetUsd: number;
+  spendTodayUsd: number;
+  revoked: boolean;
+}
+
+export interface SecurityAuditEvent {
+  id: string;
+  timestamp: string;
+  tenantId: string;
+  actor: string;
+  actorRole: TenantRole | 'token';
+  action: string;
+  target: string;
+  sourceIp: string;
+  outcome: 'allow' | 'deny';
+  detail: string;
+}
+
 export interface PicaState {
   theme: 'light' | 'dark';
   currency: 'CNY' | 'USD';
@@ -211,6 +428,9 @@ export interface PicaState {
   lanShareEnabled: boolean;
   keepAwake: boolean;
   activeProfileId: string;
+  activeTenantId: string;
+  activeRole: TenantRole;
+  activeProjectId: string;
   agents: AgentItem[];
   providers: ProviderItem[];
   groups: RoutingGroup[];
@@ -227,4 +447,12 @@ export interface PicaState {
   instructions: LibraryInstruction[];
   mcpServers: LibraryMcpServer[];
   skills: LibrarySkill[];
+  tenants: TenantItem[];
+  projects: ProjectItem[];
+  tasks: CollabTask[];
+  approvals: ApprovalRequest[];
+  runtimes: RuntimeNode[];
+  remoteAccess: RemoteAccessConfig;
+  scopedTokens: ScopedAccessToken[];
+  securityAudit: SecurityAuditEvent[];
 }

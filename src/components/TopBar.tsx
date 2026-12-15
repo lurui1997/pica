@@ -1,19 +1,31 @@
 import React from 'react';
 import { Command, Menu, PanelTop, Terminal } from 'lucide-react';
-import type { NavSection, PicaState } from '../types/pica';
+import type { NavSection, PicaState, TenantRole } from '../types/pica';
 
 const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
+  workspace: {
+    title: '人机协作与项目管理',
+    subtitle: 'Git Worktree 隔离任务、人类↔AI 时间线、高风险 HITL 审批门与项目预算熔断',
+  },
   agents: {
-    title: 'Agent 控制中心',
-    subtitle: '每个 Agent 各用各的模型 · 原子改写配置，保留注释与格式',
+    title: '多运行时与 Agent 中心',
+    subtitle: '本机 Coding CLI 原子改写 + ACP / Docker 沙盒 / Ollama / 远程节点实时探活',
   },
   providers: {
     title: '套餐与供应商池',
-    subtitle: 'Claude Max · ChatGPT Pro · Copilot · Coding Plan 与本机模型统一入池',
+    subtitle: 'Claude Max · ChatGPT Pro · Copilot · Coding Plan 与租户隔离密钥池',
   },
   routing: {
     title: '智能路由实验室',
     subtitle: '按意图分类、重置窗口感知与首字节前无感故障转移',
+  },
+  remote: {
+    title: '零信任远程访问与隧道',
+    subtitle: 'Tailscale · Cloudflare · SSH Tunnel + CIDR 白名单与 Scoped Bearer Token',
+  },
+  tenants: {
+    title: '多租户隔离与安全治理',
+    subtitle: '租户命名空间、强制隐私脱敏锁定、5 级 RBAC 权限矩阵与防篡改审计日志',
   },
   masking: {
     title: '隐私脱敏引擎',
@@ -43,7 +55,11 @@ interface TopBarProps {
   onOpenCommandPalette: () => void;
   onOpenMobileSidebar: () => void;
   onApplyProfile: (profileId: string) => void;
+  onSwitchTenant: (tenantId: string) => void;
+  onSetActiveRole: (role: TenantRole) => void;
 }
+
+const ROLES: TenantRole[] = ['owner', 'admin', 'maintainer', 'developer', 'viewer'];
 
 export const TopBar: React.FC<TopBarProps> = ({
   active,
@@ -55,6 +71,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCommandPalette,
   onOpenMobileSidebar,
   onApplyProfile,
+  onSwitchTenant,
+  onSetActiveRole,
 }) => {
   const meta = SECTION_META[active];
 
@@ -70,13 +88,45 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
         <div className="topbar-breadcrumb">
           <span className="topbar-title">{meta.title}</span>
-          <span className="topbar-subtitle" style={{ display: 'inline-block' }}>
+          <span className="topbar-subtitle">
             {meta.subtitle}
           </span>
         </div>
       </div>
 
       <div className="topbar-right">
+        <div className="topbar-context-group">
+          <select
+            id="topbar-tenant-select"
+            className="topbar-select"
+            aria-label="切换活跃租户"
+            value={state.activeTenantId}
+            onChange={(e) => onSwitchTenant(e.target.value)}
+            title="切换活跃组织租户"
+          >
+            {state.tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                租户: {t.slug} {t.securityPolicy.enforcePrivacyMasking ? '(锁)' : ''}
+              </option>
+            ))}
+          </select>
+
+          <select
+            id="topbar-role-select"
+            className="topbar-select"
+            aria-label="切换当前 RBAC 角色视角"
+            value={state.activeRole}
+            onChange={(e) => onSetActiveRole(e.target.value as TenantRole)}
+            title="体验并校验 RBAC 权限角色"
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                角色: {r}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="segmented" role="group" aria-label="快捷方案切换">
           {state.profiles.slice(0, 4).map((p) => (
             <button

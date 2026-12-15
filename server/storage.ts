@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -5,6 +6,8 @@ import { INITIAL_STATE } from '../src/data/seed';
 import type {
   AgentItem,
   AgentProfile,
+  ApprovalRequest,
+  CollabTask,
   LibraryInstruction,
   LibraryMcpServer,
   LibrarySkill,
@@ -12,9 +15,16 @@ import type {
   MaskRuleConfig,
   MiddlewarePlugin,
   PicaState,
+  ProjectItem,
   ProviderItem,
+  RemoteAccessConfig,
   RoutingGroup,
+  RuntimeNode,
+  ScopedAccessToken,
+  SecurityAuditEvent,
   SessionRecord,
+  TenantItem,
+  TenantRole,
   UsageDay,
 } from '../src/types/pica';
 
@@ -25,6 +35,9 @@ export interface PersistedConfig {
   lanShareEnabled: boolean;
   keepAwake: boolean;
   activeProfileId: string;
+  activeTenantId: string;
+  activeRole: TenantRole;
+  activeProjectId: string;
   agents: AgentItem[];
   providers: ProviderItem[];
   groups: RoutingGroup[];
@@ -38,12 +51,20 @@ export interface PersistedConfig {
   instructions: LibraryInstruction[];
   mcpServers: LibraryMcpServer[];
   skills: LibrarySkill[];
+  tenants: TenantItem[];
+  projects: ProjectItem[];
+  tasks: CollabTask[];
+  approvals: ApprovalRequest[];
+  runtimes: RuntimeNode[];
+  remoteAccess: RemoteAccessConfig;
+  scopedTokens: ScopedAccessToken[];
 }
 
 export interface PersistedTelemetry {
   usageHistory: UsageDay[];
   sessions: SessionRecord[];
   maskAudit: MaskAuditEntry[];
+  securityAudit: SecurityAuditEvent[];
   agentCounters: Record<
     string,
     { requestsToday: number; tokensToday: number; spendTodayUsd: number }
@@ -57,6 +78,19 @@ export function maskKeyPreview(rawKey: string): string {
   if (!clean) return '';
   if (clean.length <= 8) return `${clean.slice(0, 2)}••••`;
   return `${clean.slice(0, 6)}••••••••${clean.slice(-4)}`;
+}
+
+function sha256Hex(raw: string): string {
+  return crypto.createHash('sha256').update(raw, 'utf8').digest('hex');
+}
+
+function safeEqualHex(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+  } catch {
+    return false;
+  }
 }
 
 function atomicWriteJson(filePath: string, data: unknown, mode?: number): void {
@@ -94,6 +128,9 @@ function buildDefaultConfig(): PersistedConfig {
     lanShareEnabled: cloned.lanShareEnabled,
     keepAwake: cloned.keepAwake,
     activeProfileId: cloned.activeProfileId,
+    activeTenantId: cloned.activeTenantId,
+    activeRole: cloned.activeRole,
+    activeProjectId: cloned.activeProjectId,
     agents: cloned.agents,
     providers: cloned.providers.map((p) => ({
       ...p,
@@ -111,6 +148,13 @@ function buildDefaultConfig(): PersistedConfig {
     instructions: cloned.instructions,
     mcpServers: cloned.mcpServers,
     skills: cloned.skills,
+    tenants: cloned.tenants,
+    projects: cloned.projects,
+    tasks: cloned.tasks,
+    approvals: cloned.approvals,
+    runtimes: cloned.runtimes,
+    remoteAccess: cloned.remoteAccess,
+    scopedTokens: cloned.scopedTokens,
   };
 }
 
@@ -132,6 +176,7 @@ function buildDefaultTelemetry(): PersistedTelemetry {
     ),
     sessions: [],
     maskAudit: [],
+    securityAudit: cloned.securityAudit,
     agentCounters,
   };
 }
@@ -161,7 +206,21 @@ export class PicaLocalStore {
 
     const loadedConfig = readJsonSafe<Partial<PersistedConfig>>(this.configPath);
     const defaults = buildDefaultConfig();
-    this.config = loadedConfig ? { ...defaults, ...loadedConfig } : defaults;
+    this.config = loadedConfig
+      ? {
+          ...defaults,
+          ...loadedConfig,
+          tenants: loadedConfig.tenants ?? defaults.tenants,
+          projects: loadedConfig.projects ?? defaults.projects,
+          tasks: loadedConfig.tasks ?? defaults.tasks,
+          approvals: loadedConfig.approvals ?? defaults.approvals,
+          runtimes: loadedConfig.runtimes ?? defaults.runtimes,
+          remoteAccess: loadedConfig.remoteAccess
+            ? { ...defaults.remoteAccess, ...loadedConfig.remoteAccess }
+            : defaults.remoteAccess,
+          scopedTokens: loadedConfig.scopedTokens ?? defaults.scopedTokens,
+        }
+      : defaults;
 
     const loadedSecrets = readJsonSafe<SecretVault>(this.secretsPath);
     this.secrets = loadedSecrets ?? {};
@@ -173,6 +232,7 @@ export class PicaLocalStore {
           usageHistory: loadedTelemetry.usageHistory ?? defaultTelemetry.usageHistory,
           sessions: loadedTelemetry.sessions ?? [],
           maskAudit: loadedTelemetry.maskAudit ?? [],
+          securityAudit: loadedTelemetry.securityAudit ?? defaultTelemetry.securityAudit,
           agentCounters: loadedTelemetry.agentCounters ?? defaultTelemetry.agentCounters,
         }
       : defaultTelemetry;
@@ -204,9 +264,33 @@ export class PicaLocalStore {
     return this.config;
   }
 
-  public getHydratedState(): PicaState {
+  private resolveSecretSlot(providerId: string, tenantId?: string): string {
+    const effectiveTenantId = tenantId || this.config.activeTenantId;
+    const tenant = this.config.tenants.find((t) => t.id === effectiveTenantId);
+    if (tenant?.securityPolicy.isolateProviderSecrets) {
+      return `${effectiveTenantId}:${providerId}`;
+    }
+    const scopedKey = `${effectiveTenantId}:${providerId}`;
+    if (this.secrets[scopedKey]?.length) return scopedKey;
+    return providerId;
+  }
+
+  private getProviderKeysForTenant(providerId: string, tenantId?: string): string[] {
+    const effectiveTenantId = tenantId || this.config.activeTenantId;
+    const tenant = this.config.tenants.find((t) => t.id === effectiveTenantId);
+    const scopedSlot = `${effectiveTenantId}:${providerId}`;
+    const scopedKeys = this.secrets[scopedSlot];
+    if (scopedKeys && scopedKeys.length > 0) return scopedKeys;
+    if (tenant?.securityPolicy.isolateProviderSecrets) {
+      return [];
+    }
+    return this.secrets[providerId] ?? [];
+  }
+
+  public getHydratedState(tenantIdOverride?: string): PicaState {
+    const viewTenantId = tenantIdOverride || this.config.activeTenantId;
     const providers = this.config.providers.map((p) => {
-      const keys = this.secrets[p.id] ?? [];
+      const keys = this.getProviderKeysForTenant(p.id, viewTenantId);
       return {
         ...p,
         keyCount: keys.length,
@@ -234,44 +318,73 @@ export class PicaLocalStore {
           ? this.telemetry.sessions
           : INITIAL_STATE.sessions,
       maskAudit: this.telemetry.maskAudit,
+      securityAudit: this.telemetry.securityAudit,
     };
   }
 
-  public setProviderKeys(providerId: string, keys: string[]): void {
+  public setProviderKeys(providerId: string, keys: string[], tenantId?: string): void {
     const cleaned = keys.map((k) => k.trim()).filter(Boolean);
+    const tenant = tenantId ? this.config.tenants.find((t) => t.id === tenantId) : undefined;
+    const slot =
+      tenantId && (tenant?.securityPolicy.isolateProviderSecrets || tenantId !== 'tenant-atelier')
+        ? `${tenantId}:${providerId}`
+        : tenantId
+          ? this.resolveSecretSlot(providerId, tenantId)
+          : providerId;
+
     if (cleaned.length === 0) {
-      delete this.secrets[providerId];
+      delete this.secrets[slot];
     } else {
-      this.secrets[providerId] = cleaned;
+      this.secrets[slot] = cleaned;
     }
     this.saveSecrets();
   }
 
-  public addProviderKey(providerId: string, apiKey: string): void {
+  public addProviderKey(providerId: string, apiKey: string, tenantId?: string): void {
     const clean = apiKey.trim();
     if (!clean) return;
-    const existing = this.secrets[providerId] ?? [];
+    const slot = tenantId ? `${tenantId}:${providerId}` : providerId;
+    const existing = this.secrets[slot] ?? [];
     if (!existing.includes(clean)) {
-      this.secrets[providerId] = [clean, ...existing];
+      this.secrets[slot] = [clean, ...existing];
     }
     this.saveSecrets();
   }
 
-  public pickProviderKey(providerId: string): string | undefined {
-    const keys = this.secrets[providerId];
+  public pickProviderKey(providerId: string, tenantId?: string): string | undefined {
+    const keys = tenantId
+      ? this.getProviderKeysForTenant(providerId, tenantId)
+      : this.getProviderKeysForTenant(providerId, this.config.activeTenantId);
     if (!keys || keys.length === 0) return undefined;
-    const idx = this.roundRobinIndex.get(providerId) ?? 0;
+    const rrKey = `${tenantId || this.config.activeTenantId}:${providerId}`;
+    const idx = this.roundRobinIndex.get(rrKey) ?? 0;
     const chosen = keys[idx % keys.length];
-    this.roundRobinIndex.set(providerId, idx + 1);
+    this.roundRobinIndex.set(rrKey, idx + 1);
     return chosen;
   }
 
-  public hasProviderKey(providerId: string): boolean {
-    const keys = this.secrets[providerId];
+  public hasProviderKey(providerId: string, tenantId?: string): boolean {
+    const keys = this.getProviderKeysForTenant(providerId, tenantId);
     return Boolean(keys && keys.length > 0);
   }
 
-  public upsertProvider(provider: ProviderItem, apiKey?: string): void {
+  public saveScopedTokenHash(tokenId: string, tokenHash: string): void {
+    this.secrets[`__token_hash__:${tokenId}`] = [tokenHash];
+    this.saveSecrets();
+  }
+
+  public findScopedTokenByPlain(plainToken: string): ScopedAccessToken | null {
+    const candidateHash = sha256Hex(plainToken.trim());
+    for (const tok of this.config.scopedTokens) {
+      const storedHash = this.secrets[`__token_hash__:${tok.id}`]?.[0];
+      if (storedHash && safeEqualHex(candidateHash, storedHash)) {
+        return tok;
+      }
+    }
+    return null;
+  }
+
+  public upsertProvider(provider: ProviderItem, apiKey?: string, tenantId?: string): void {
     const cleanProv: ProviderItem = {
       ...provider,
       keyPreview: undefined,
@@ -282,14 +395,15 @@ export class PicaLocalStore {
       ? this.config.providers.map((p) => (p.id === cleanProv.id ? cleanProv : p))
       : [...this.config.providers, cleanProv];
     if (apiKey && apiKey.trim()) {
-      this.addProviderKey(cleanProv.id, apiKey);
+      this.addProviderKey(cleanProv.id, apiKey, tenantId);
     }
     this.saveConfig();
   }
 
   public updateProvider(
     providerId: string,
-    patch: Partial<ProviderItem> & { apiKey?: string }
+    patch: Partial<ProviderItem> & { apiKey?: string },
+    tenantId?: string
   ): ProviderItem | null {
     const target = this.config.providers.find((p) => p.id === providerId);
     if (!target) return null;
@@ -305,7 +419,7 @@ export class PicaLocalStore {
     );
     if (typeof apiKey === 'string') {
       if (apiKey.trim()) {
-        this.setProviderKeys(providerId, [apiKey.trim()]);
+        this.setProviderKeys(providerId, [apiKey.trim()], tenantId);
       }
     }
     this.saveConfig();
@@ -320,6 +434,54 @@ export class PicaLocalStore {
   public recordMaskAudit(entry: MaskAuditEntry): void {
     this.telemetry.maskAudit = [entry, ...this.telemetry.maskAudit].slice(0, 40);
     this.saveTelemetry();
+  }
+
+  public recordSecurityAudit(event: SecurityAuditEvent): void {
+    this.telemetry.securityAudit = [event, ...this.telemetry.securityAudit].slice(0, 120);
+    this.saveTelemetry();
+  }
+
+  public recordScopedSpend(params: {
+    tenantId: string;
+    projectId?: string;
+    tokenId?: string;
+    costUsd: number;
+  }): void {
+    let dirty = false;
+    if (params.costUsd > 0) {
+      this.config.tenants = this.config.tenants.map((t) =>
+        t.id === params.tenantId
+          ? { ...t, spendMonthUsd: Number((t.spendMonthUsd + params.costUsd).toFixed(4)) }
+          : t
+      );
+      if (params.projectId) {
+        this.config.projects = this.config.projects.map((p) =>
+          p.id === params.projectId
+            ? {
+                ...p,
+                spendTodayUsd: Number((p.spendTodayUsd + params.costUsd).toFixed(4)),
+                spendMonthUsd: Number((p.spendMonthUsd + params.costUsd).toFixed(4)),
+              }
+            : p
+        );
+      }
+      dirty = true;
+    }
+    if (params.tokenId) {
+      this.config.scopedTokens = this.config.scopedTokens.map((tok) =>
+        tok.id === params.tokenId
+          ? {
+              ...tok,
+              lastUsedAt: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+              spendTodayUsd: Number((tok.spendTodayUsd + params.costUsd).toFixed(4)),
+            }
+          : tok
+      );
+      dirty = true;
+    }
+    if (dirty) {
+      this.saveConfig();
+    }
   }
 
   public recordRequestTelemetry(params: {

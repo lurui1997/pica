@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { INITIAL_STATE } from '../src/data/seed';
 import { executePicaCli } from '../src/engine/cli';
+import { createTaskInState, decideApprovalInState } from '../src/engine/collaboration';
 import { generateSurgicalConfigDiff } from '../src/engine/configDiff';
 import { isValidLuhn, restoreMaskedText, runPrivacyMasking } from '../src/engine/masking';
 import {
@@ -8,6 +9,12 @@ import {
   buildProtocolPayload,
   SAMPLE_CANONICAL_REQUEST,
 } from '../src/engine/protocol';
+import {
+  evaluateProjectBudget,
+  hasPermission,
+  isIpAllowed,
+  isIpInCidr,
+} from '../src/engine/rbac';
 import { simulateRoute } from '../src/engine/routing';
 
 function testPrivacyMasking() {
@@ -108,9 +115,92 @@ function testSurgicalDiffAndCli() {
   });
 }
 
+function testRbacAndNetworkCidrs() {
+  assert.equal(hasPermission('owner', 'security:manage'), true);
+  assert.equal(hasPermission('admin', 'remote:manage'), true);
+  assert.equal(hasPermission('admin', 'security:manage'), false);
+  assert.equal(hasPermission('maintainer', 'approvals:decide'), true);
+  assert.equal(hasPermission('maintainer', 'remote:manage'), false);
+  assert.equal(hasPermission('developer', 'tasks:write'), true);
+  assert.equal(hasPermission('developer', 'approvals:decide'), false);
+  assert.equal(hasPermission('viewer', 'workspace:read'), true);
+  assert.equal(hasPermission('viewer', 'gateway:invoke'), false);
+
+  assert.equal(isIpInCidr('::ffff:127.0.0.1', '127.0.0.1/32'), true);
+  assert.equal(isIpInCidr('10.24.8.20', '10.24.0.0/16'), true);
+  assert.equal(isIpInCidr('192.168.1.44', '192.168.1.0/24'), true);
+  assert.equal(isIpAllowed('203.0.113.42', ['127.0.0.1/32', '10.24.0.0/16']), false);
+
+  const proj = INITIAL_STATE.projects[0];
+  const okEval = evaluateProjectBudget(proj, INITIAL_STATE.tenants[0]);
+  assert.equal(okEval.blocked, false);
+
+  const exceededEval = evaluateProjectBudget(
+    { ...proj, dailyBudgetUsd: 5, spendTodayUsd: 6 },
+    INITIAL_STATE.tenants[0]
+  );
+  assert.equal(exceededEval.blocked, true);
+}
+
+function testCollaborationAndHitl() {
+  const highRes = createTaskInState(INITIAL_STATE, {
+    projectId: 'proj-pica-core',
+    title: '高风险发布验证',
+    description: '触发 HITL 审批流测试',
+    riskLevel: 'high',
+    humanOwner: 'Lin Chen',
+    runtimeId: 'rt-claude-local',
+    actionType: 'git_push',
+  });
+  assert.equal(highRes.task.status, 'awaiting_approval');
+  assert.ok(highRes.createdApproval, 'High-risk task must generate HITL approval');
+  assert.equal(highRes.createdApproval.status, 'pending');
+
+  const approvedRes = decideApprovalInState(
+    highRes.nextState,
+    highRes.createdApproval.id,
+    'approve',
+    'Su Ran',
+    'Diff reviewed ok'
+  );
+  const updatedTask = approvedRes.nextState.tasks.find((t) => t.id === highRes.task.id)!;
+  assert.equal(updatedTask.status, 'completed');
+  assert.ok(approvedRes.auditEvent?.action === 'approval:approve');
+
+  const rejectRes = decideApprovalInState(
+    highRes.nextState,
+    highRes.createdApproval.id,
+    'reject',
+    'Su Ran',
+    'Please add unit tests'
+  );
+  assert.equal(
+    rejectRes.nextState.tasks.find((t) => t.id === highRes.task.id)!.status,
+    'changes_requested'
+  );
+
+  const takeoverRes = decideApprovalInState(
+    highRes.nextState,
+    highRes.createdApproval.id,
+    'takeover',
+    'Su Ran',
+    'Taking over manually'
+  );
+  const takenTask = takeoverRes.nextState.tasks.find((t) => t.id === highRes.task.id)!;
+  assert.equal(takenTask.status, 'in_progress');
+  assert.equal(takenTask.humanOwner, 'Su Ran');
+
+  const tenantCli = executePicaCli('pica tenant ls', INITIAL_STATE);
+  assert.ok(tenantCli.lines.some((l) => l.includes('tenant-finsec')));
+}
+
 testPrivacyMasking();
 testSmartRoutingAndFailover();
 testProtocolAndMiddleware();
 testSurgicalDiffAndCli();
+testRbacAndNetworkCidrs();
+testCollaborationAndHitl();
 
-console.log('✓ All Pica core engine tests passed (masking, routing, protocol, configDiff, CLI).');
+console.log(
+  '✓ All Pica v2 core engine tests passed (masking, routing, protocol, RBAC/CIDR, budget, HITL collab, CLI).'
+);
