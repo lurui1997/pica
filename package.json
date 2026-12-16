@@ -2,7 +2,7 @@
   "name": "pica-gateway",
   "version": "2.0.0",
   "private": false,
-  "description": "灵鹊 Pica — 汇集所有 AI 订阅与模型套餐的本地协议网关、智能路由与隐私脱敏控制平台（Inspired by Magpie）",
+  "description": "灵鹊 Pica v2 — 人机协作、多运行时网格、项目管理、零信任远程访问与多租户 RBAC 协议网关平台",
   "type": "module",
   "bin": {
     "pica": "./bin/pica.mjs"
@@ -36,12 +36,18 @@
   },
   "keywords": [
     "magpie",
+    "human-in-the-loop",
+    "ai-collaboration",
+    "multi-runtime",
+    "acp",
+    "multi-tenant",
+    "rbac",
+    "zero-trust",
     "ai-gateway",
     "agent-router",
     "claude-code",
     "codex",
     "privacy-masking",
-    "model-router",
     "mcp"
   ],
   "license": "MIT"

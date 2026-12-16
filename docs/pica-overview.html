@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>灵鹊 Pica — 项目全景介绍、业务流程图与技术架构图</title>
+    <title>灵鹊 Pica v2 — 人机协作、多运行时与零信任多租户平台全景架构图</title>
     <style>
       :root {
         --background: #f5f3ee;
@@ -55,7 +55,7 @@
       code, pre { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
       a { color: inherit; text-decoration: none; }
       button { font: inherit; cursor: pointer; }
-      .wrap { max-width: 1140px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 24px; }
+      .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 24px; }
       .panel { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
       .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
       .brand { display: flex; align-items: center; gap: 12px; }
@@ -82,7 +82,7 @@
       .sub-card ul { margin: 10px 0 0; padding-left: 16px; font-size: 12.5px; color: var(--muted-foreground); display: flex; flex-direction: column; gap: 6px; }
       pre { margin: 10px 0 0; padding: 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); overflow-x: auto; font-size: 12px; color: var(--code-foreground); }
       .svg-node { cursor: pointer; transition: opacity 180ms ease; }
-      .svg-dim { opacity: 0.28; }
+      .svg-dim { opacity: 0.25; }
       @keyframes flowDash { to { stroke-dashoffset: -24; } }
       .flow-anim { stroke-dasharray: 6 6; animation: flowDash 0.9s linear infinite; }
       @media (max-width: 860px) {
@@ -104,46 +104,47 @@
                 <circle cx="43.5" cy="21.5" r="2.2" fill="var(--foreground)" />
               </svg>
               <div>
-                <h1>灵鹊 Pica — 项目全景与架构说明</h1>
-                <div class="muted">参考 yetone/magpie 打造的开源 AI Coding Agent 模型调度、本地多协议网关与隐私脱敏控制平台</div>
+                <h1>灵鹊 Pica v2.0 — 全景业务流程与技术架构说明</h1>
+                <div class="muted">开源人机协作、多运行时统一网格、零信任远程访问与多租户 RBAC 协议网关平台</div>
               </div>
             </div>
-            <p class="muted" style="max-width: 760px; margin: 12px 0 0;">
-              将你购买的 Claude Max、ChatGPT Pro、GitHub Copilot、DeepSeek、Kimi、智谱 GLM 与本机 Ollama 汇入本地网关 <code>127.0.0.1:3425</code>。支持四协议双向无损互转、按意图调度、首字节前 429 无感故障转移、请求前本地隐私脱敏与跨分片流式还原。
+            <p class="muted" style="max-width: 820px; margin: 12px 0 0;">
+              融合 <code>yetone/magpie</code> 的本地极简调度、<code>Vibe Kanban</code> 的 Worktree 人机看板、<code>OpenHands / ACP</code> 的多运行时抽象与 <code>LiteLLM / Bifrost</code> 的多租户虚拟密钥治理。以纯 Node.js 22 零外部运行时依赖单包交付，支持本地生产直连（<code>127.0.0.1:3425</code>）与 GitHub Pages 在线双模演练。
             </p>
           </div>
           <div class="nav-pills">
             <a class="pill" href="#business-flow">业务流程图</a>
             <a class="pill" href="#tech-arch">技术架构图</a>
             <a class="pill" href="#modules">模块映射</a>
-            <a class="pill" href="#deploy">部署与上手</a>
+            <a class="pill" href="#deploy">上手与文档</a>
             <button id="theme-btn" class="pill" type="button">切换夜羽深色</button>
           </div>
         </div>
 
         <div class="kpis">
-          <div class="kpi"><div class="muted">协议双向互转</div><div class="kpi-v">4 大原生协议</div><div class="muted">Anthropic · Responses · Chat · Gemini</div></div>
-          <div class="kpi"><div class="muted">托管 Coding Agents</div><div class="kpi-v">10+ 智能体</div><div class="muted">原子改写 JSON/TOML/YAML + 备份</div></div>
-          <div class="kpi"><div class="muted">智能路由与容灾</div><div class="kpi-v">5 种调度策略</div><div class="muted">意图分类 · 工具锁定 · 429 转移</div></div>
-          <div class="kpi"><div class="muted">隐私与安全边界</div><div class="kpi-v">0600 密钥库</div><div class="muted">确定性脱敏 · 跨分片 SSE 还原</div></div>
+          <div class="kpi"><div class="muted">人机协作与项目</div><div class="kpi-v">HITL 审批门</div><div class="muted">Worktree 看板 · 批准/打回/接管 · 402 预算熔断</div></div>
+          <div class="kpi"><div class="muted">多运行时统一网格</div><div class="kpi-v">6 类运行时</div><div class="muted">CLI · ACP · Docker · Ollama · Remote · MCP</div></div>
+          <div class="kpi"><div class="muted">零信任远程访问</div><div class="kpi-v">5 种暴露模式</div><div class="muted">Tailscale/CF/SSH · CIDR · SHA-256 Token</div></div>
+          <div class="kpi"><div class="muted">多租户与隐私安全</div><div class="kpi-v">5 级 RBAC 隔离</div><div class="muted">租户隔离密钥 · 合规脱敏锁 · 4 协议流式还原</div></div>
         </div>
       </header>
 
       <section id="business-flow" class="panel">
         <div class="sec-head">
           <div>
-            <h2>一、核心业务流程图（端到端请求与容灾生命周期）</h2>
-            <div class="muted">切换 3 种真实业务场景，或点击图中任意节点查看数据变换与源码路径</div>
+            <h2>一、核心业务流程图（人机协作 × 零信任鉴权 × 网关容灾全链路）</h2>
+            <div class="muted">切换 4 种真实业务场景，或点击图中任意节点查看安全策略与源码位置</div>
           </div>
           <div class="nav-pills">
-            <button class="pill scenario-btn active" data-scenario="normal" type="button">正常跨协议 + 脱敏还原</button>
+            <button class="pill scenario-btn active" data-scenario="hitl" type="button">人机协作 + HITL 审批闭环</button>
+            <button class="pill scenario-btn" data-scenario="remote" type="button">零信任远程令牌 + 脱敏还原</button>
             <button class="pill scenario-btn" data-scenario="failover" type="button">429 限流首字节前转移</button>
-            <button class="pill scenario-btn" data-scenario="block" type="button">敏感信息本地拦截 (503)</button>
+            <button class="pill scenario-btn" data-scenario="block" type="button">合规锁 / 敏感拦截 / 预算熔断</button>
           </div>
         </div>
 
         <div class="svg-box">
-          <svg viewBox="0 0 1120 430" style="width:100%; min-width:920px; display:block;" role="img" aria-label="灵鹊 Pica 业务流程图">
+          <svg viewBox="0 0 1120 450" style="width:100%; min-width:940px; display:block;" role="img" aria-label="灵鹊 Pica v2 核心业务流程图">
             <defs>
               <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" /></marker>
               <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" /></marker>
@@ -152,268 +153,292 @@
               <marker id="arrow-success" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" /></marker>
             </defs>
 
-            <rect x="12" y="14" width="1096" height="122" rx="12" fill="var(--card)" stroke="var(--card-border)" />
-            <text x="26" y="36" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 A · 接入、预处理与本地隐私防护（请求未离本机）</text>
+            <!-- Swimlane A -->
+            <rect x="12" y="14" width="1096" height="128" rx="12" fill="var(--card)" stroke="var(--card-border)" />
+            <text x="26" y="36" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 A · 零信任接入鉴权、多租户 RBAC 校验与项目预算门禁</text>
 
-            <rect x="12" y="150" width="1096" height="132" rx="12" fill="var(--card)" stroke="var(--card-border)" />
-            <text x="26" y="172" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 B · 智能路由、协议翻译与上游容灾调度</text>
+            <!-- Swimlane B -->
+            <rect x="12" y="156" width="1096" height="136" rx="12" fill="var(--card)" stroke="var(--card-border)" />
+            <text x="26" y="178" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 B · 人机协作分派、本地强制脱敏与四协议路由容灾</text>
 
-            <rect x="12" y="296" width="1096" height="120" rx="12" fill="var(--card)" stroke="var(--card-border)" />
-            <text x="26" y="318" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 C · 流式还原、遥测记账与本机配置同步闭环</text>
+            <!-- Swimlane C -->
+            <rect x="12" y="306" width="1096" height="130" rx="12" fill="var(--card)" stroke="var(--card-border)" />
+            <text x="26" y="328" font-size="12" font-weight="700" fill="var(--muted-foreground)">阶段 C · HITL 人工审批裁决、跨分片流式还原与零明文审计闭环</text>
 
-            <g class="svg-node biz-node" data-step="step-agent">
-              <rect x="28" y="50" width="190" height="72" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
-              <text x="42" y="75" font-size="13" font-weight="700" fill="var(--foreground)">1. Coding Agent 发起</text>
-              <text x="42" y="94" font-size="12" fill="var(--muted-foreground)">Claude Code / Codex</text>
-              <text x="42" y="111" font-size="12" font-family="monospace" fill="var(--primary)">POST /v1/messages</text>
+            <!-- Row A Nodes -->
+            <g class="svg-node biz-node" data-step="step-ingress">
+              <rect x="28" y="50" width="210" height="76" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
+              <text x="42" y="74" font-size="13" font-weight="700" fill="var(--foreground)">1. 人机任务 / 远程调用</text>
+              <text x="42" y="93" font-size="12" fill="var(--muted-foreground)">看板派发 · CLI · Tailscale/CF</text>
+              <text x="42" y="112" font-size="11.5" font-family="monospace" fill="var(--primary)">Bearer pica_tok_... + headers</text>
             </g>
-            <g class="svg-node biz-node" data-step="step-mw">
-              <rect x="266" y="50" width="210" height="72" rx="10" fill="var(--content)" stroke="var(--border)" stroke-width="1.3" />
-              <text x="280" y="75" font-size="13" font-weight="700" fill="var(--foreground)">2. 请求中间件管线</text>
-              <text x="280" y="94" font-size="12" fill="var(--muted-foreground)">model-map / param-override</text>
-              <text x="280" y="111" font-size="12" fill="var(--muted-foreground)">system-prompt / word-guard</text>
+            <g class="svg-node biz-node" data-step="step-sec">
+              <rect x="282" y="50" width="248" height="76" rx="10" fill="var(--content)" stroke="var(--chart-1)" stroke-width="1.5" />
+              <text x="296" y="74" font-size="13" font-weight="700" fill="var(--foreground)">2. 零信任安全与 RBAC 鉴权</text>
+              <text x="296" y="93" font-size="12" fill="var(--muted-foreground)">CIDR + 反代边界 + SHA-256 Token</text>
+              <text x="296" y="112" font-size="11.5" fill="var(--chart-1)">校验 Tenant 归属 &amp; 5 级角色矩阵</text>
+            </g>
+            <g class="svg-node biz-node" data-step="step-budget">
+              <rect x="574" y="50" width="224" height="76" rx="10" fill="var(--content)" stroke="var(--chart-2)" stroke-width="1.5" />
+              <text x="588" y="74" font-size="13" font-weight="700" fill="var(--foreground)">3. 项目 / 令牌预算检查</text>
+              <text x="588" y="93" font-size="12" fill="var(--muted-foreground)">日/月 USD 上限 + 租户配额</text>
+              <text x="588" y="112" font-size="11.5" font-family="monospace" fill="var(--chart-2)">evaluateProjectBudget()</text>
+            </g>
+            <g class="svg-node biz-node" data-step="step-deny">
+              <rect x="842" y="50" width="248" height="76" rx="10" fill="var(--content)" stroke="var(--error)" stroke-width="1.5" stroke-dasharray="5 3" />
+              <text x="856" y="74" font-size="13" font-weight="700" fill="var(--error)">3b. 拦截拒止 (401/402/403/503)</text>
+              <text x="856" y="93" font-size="12" fill="var(--muted-foreground)">吊销/越权/超预算/脱敏锁/高危词</text>
+              <text x="856" y="112" font-size="11.5" font-family="monospace" fill="var(--error)">零外发 · 立即写入 Deny 审计</text>
+            </g>
+
+            <!-- Row A Edges -->
+            <path class="biz-edge" data-edge="hitl,remote,failover,block" d="M238 88 L278 88" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
+            <path class="biz-edge" data-edge="hitl,remote,failover,block" d="M530 88 L570 88" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
+            <path class="biz-edge" data-edge="block" d="M798 88 L838 88" stroke="var(--error)" stroke-width="2" fill="none" marker-end="url(#arrow-error)" />
+            <path class="biz-edge" data-edge="hitl,remote,failover" d="M686 126 L686 146 L140 146 L140 190" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
+
+            <!-- Row B Nodes -->
+            <g class="svg-node biz-node" data-step="step-runtime">
+              <rect x="28" y="194" width="224" height="80" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
+              <text x="42" y="218" font-size="13" font-weight="700" fill="var(--foreground)">4. 多运行时调度与 Worktree</text>
+              <text x="42" y="237" font-size="12" fill="var(--muted-foreground)">CLI / ACP / Docker / Local / Remote</text>
+              <text x="42" y="257" font-size="11.5" fill="var(--primary)">独立分支隔离 · 实时 Probe 探活</text>
             </g>
             <g class="svg-node biz-node" data-step="step-mask">
-              <rect x="524" y="50" width="246" height="72" rx="10" fill="var(--content)" stroke="var(--chart-2)" stroke-width="1.5" />
-              <text x="538" y="75" font-size="13" font-weight="700" fill="var(--foreground)">3. 本地深层隐私脱敏</text>
-              <text x="538" y="94" font-size="12" fill="var(--muted-foreground)">API Key / PEM / DB / Luhn 卡</text>
-              <text x="538" y="111" font-size="12" font-family="monospace" fill="var(--chart-2)">{{API_KEY_k3v9x2}}</text>
+              <rect x="294" y="194" width="234" height="80" rx="10" fill="var(--content)" stroke="var(--chart-2)" stroke-width="1.5" />
+              <text x="308" y="218" font-size="13" font-weight="700" fill="var(--foreground)">5. 确定性脱敏 + 合规基线锁</text>
+              <text x="308" y="237" font-size="12" fill="var(--muted-foreground)">Key/PEM/DB/Luhn 替换占位符</text>
+              <text x="308" y="257" font-size="11.5" font-family="monospace" fill="var(--chart-2)">Regulated 租户强制锁定 ON</text>
             </g>
-            <g class="svg-node biz-node" data-step="step-block">
-              <rect x="836" y="50" width="252" height="72" rx="10" fill="var(--content)" stroke="var(--error)" stroke-width="1.5" stroke-dasharray="5 3" />
-              <text x="850" y="75" font-size="13" font-weight="700" fill="var(--error)">3b. 命中拦截策略 (Block)</text>
-              <text x="850" y="94" font-size="12" fill="var(--muted-foreground)">写入脱敏审计（原值不落盘）</text>
-              <text x="850" y="111" font-size="12" font-family="monospace" fill="var(--error)">HTTP 503 · 零字节外发</text>
-            </g>
-
-            <path class="biz-edge" data-edge="normal,failover,block" d="M218 86 L262 86" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-            <path class="biz-edge" data-edge="normal,failover,block" d="M476 86 L520 86" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-            <path class="biz-edge" data-edge="block" d="M770 86 L832 86" stroke="var(--error)" stroke-width="2" fill="none" marker-end="url(#arrow-error)" />
-            <path class="biz-edge" data-edge="normal,failover" d="M647 122 L647 142 L134 142 L134 184" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-
-            <g class="svg-node biz-node" data-step="step-router">
-              <rect x="28" y="188" width="224" height="78" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
-              <text x="42" y="213" font-size="13" font-weight="700" fill="var(--foreground)">4. 智能路由与工具锁定</text>
-              <text x="42" y="232" font-size="12" fill="var(--muted-foreground)">意图分类 / 重置感知 / 顺序</text>
-              <text x="42" y="251" font-size="12" fill="var(--primary)">同轮工具调用 0 分类复用</text>
-            </g>
-            <g class="svg-node biz-node" data-step="step-translate">
-              <rect x="296" y="188" width="228" height="78" rx="10" fill="var(--content)" stroke="var(--chart-1)" stroke-width="1.5" />
-              <text x="310" y="213" font-size="13" font-weight="700" fill="var(--foreground)">5. 双向协议翻译与取钥</text>
-              <text x="310" y="232" font-size="12" fill="var(--muted-foreground)">Messages ↔ Chat / Responses</text>
-              <text x="310" y="251" font-size="12" fill="var(--muted-foreground)">从 0600 密钥库轮询取 Key</text>
-            </g>
-            <g class="svg-node biz-node" data-step="step-upstream">
-              <rect x="568" y="188" width="234" height="78" rx="10" fill="var(--content)" stroke="var(--border)" stroke-width="1.4" />
-              <text x="582" y="213" font-size="13" font-weight="700" fill="var(--foreground)">6. 上游模型推理调用</text>
-              <text x="582" y="232" font-size="12" fill="var(--muted-foreground)">DeepSeek / Claude / Copilot</text>
-              <text x="582" y="251" font-size="12" fill="var(--muted-foreground)">厂商仅见到脱敏占位符</text>
+            <g class="svg-node biz-node" data-step="step-route">
+              <rect x="570" y="194" width="234" height="80" rx="10" fill="var(--content)" stroke="var(--chart-1)" stroke-width="1.5" />
+              <text x="584" y="218" font-size="13" font-weight="700" fill="var(--foreground)">6. 路由翻译与租户隔离取钥</text>
+              <text x="584" y="237" font-size="12" fill="var(--muted-foreground)">5 策略调度 · 4 协议双向互转</text>
+              <text x="584" y="257" font-size="11.5" font-family="monospace" fill="var(--chart-1)">${tenantId}:${providerId}</text>
             </g>
             <g class="svg-node biz-node" data-step="step-failover">
-              <rect x="844" y="188" width="244" height="78" rx="10" fill="var(--content)" stroke="var(--warning)" stroke-width="1.6" stroke-dasharray="5 3" />
-              <text x="858" y="213" font-size="13" font-weight="700" fill="var(--warning)">6b. 429 / 5xx 自动故障转移</text>
-              <text x="858" y="232" font-size="12" fill="var(--muted-foreground)">按 Retry-After 退避并跳过</text>
-              <text x="858" y="251" font-size="12" fill="var(--warning)">首字节前切下一候选节点</text>
+              <rect x="846" y="194" width="244" height="80" rx="10" fill="var(--content)" stroke="var(--warning)" stroke-width="1.6" stroke-dasharray="5 3" />
+              <text x="860" y="218" font-size="13" font-weight="700" fill="var(--warning)">6b. 429 / 5xx 首字节前转移</text>
+              <text x="860" y="237" font-size="12" fill="var(--muted-foreground)">按 Retry-After 退避并切候选源</text>
+              <text x="860" y="257" font-size="11.5" fill="var(--warning)">客户端零感知无感容灾</text>
             </g>
 
-            <path class="biz-edge" data-edge="normal,failover" d="M252 227 L292 227" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-            <path class="biz-edge" data-edge="normal,failover" d="M524 227 L564 227" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-            <path class="biz-edge" data-edge="failover" d="M802 214 L840 214" stroke="var(--warning)" stroke-width="2" fill="none" marker-end="url(#arrow-warn)" />
-            <path class="biz-edge" data-edge="failover" d="M844 244 L806 244" stroke="var(--warning)" stroke-width="2" fill="none" marker-end="url(#arrow-warn)" />
-            <path class="biz-edge" data-edge="normal,failover" d="M685 266 L685 288 L174 288 L174 330" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arrow-success)" />
+            <!-- Row B Edges -->
+            <path class="biz-edge" data-edge="hitl,remote,failover,block" d="M252 234 L290 234" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
+            <path class="biz-edge" data-edge="hitl,remote,failover" d="M528 234 L566 234" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
+            <path class="biz-edge" data-edge="failover" d="M804 220 L842 220" stroke="var(--warning)" stroke-width="2" fill="none" marker-end="url(#arrow-warn)" />
+            <path class="biz-edge" data-edge="failover" d="M846 248 L808 248" stroke="var(--warning)" stroke-width="2" fill="none" marker-end="url(#arrow-warn)" />
+            <path class="biz-edge" data-edge="hitl,remote,failover" d="M687 274 L687 296 L186 296 L186 340" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arrow-success)" />
 
+            <!-- Row C Nodes -->
             <g class="svg-node biz-node" data-step="step-unmask">
-              <rect x="28" y="334" width="292" height="68" rx="10" fill="var(--content)" stroke="var(--success)" stroke-width="1.5" />
-              <text x="42" y="358" font-size="13" font-weight="700" fill="var(--foreground)">7. SSE 逆向翻译 + 跨分片流式还原</text>
-              <text x="42" y="378" font-size="12" fill="var(--muted-foreground)">StreamUnmasker 拼接跨包 {{...}} 还原真值</text>
+              <rect x="28" y="344" width="316" height="74" rx="10" fill="var(--content)" stroke="var(--success)" stroke-width="1.5" />
+              <text x="42" y="368" font-size="13" font-weight="700" fill="var(--foreground)">7. SSE 跨分片还原 + 费用归集</text>
+              <text x="42" y="388" font-size="12" fill="var(--muted-foreground)">StreamUnmasker 还原真值 · 更新项目与令牌消耗</text>
+              <text x="42" y="406" font-size="11.5" font-family="monospace" fill="var(--success)">x-pica-tenant / x-pica-project</text>
             </g>
-            <g class="svg-node biz-node" data-step="step-telemetry">
-              <rect x="372" y="334" width="292" height="68" rx="10" fill="var(--content)" stroke="var(--border)" stroke-width="1.3" />
-              <text x="386" y="358" font-size="13" font-weight="700" fill="var(--foreground)">8. 用量遥测与脱敏审计记账</text>
-              <text x="386" y="378" font-size="12" fill="var(--muted-foreground)">Token / 缓存命中 / 费用写入 telemetry.json</text>
+            <g class="svg-node biz-node" data-step="step-hitl">
+              <rect x="388" y="344" width="336" height="74" rx="10" fill="var(--content)" stroke="var(--warning)" stroke-width="1.6" />
+              <text x="402" y="368" font-size="13" font-weight="700" fill="var(--foreground)">8. HITL 审批门 &amp; 人机协同时间线</text>
+              <text x="402" y="388" font-size="12" fill="var(--muted-foreground)">审阅 Diff · 批准放行 / 打回修改 / 人工接管</text>
+              <text x="402" y="406" font-size="11.5" fill="var(--warning)">需要 Maintainer / Admin / Owner 权限</text>
             </g>
-            <g class="svg-node biz-node" data-step="step-return">
-              <rect x="716" y="334" width="372" height="68" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
-              <text x="730" y="358" font-size="13" font-weight="700" fill="var(--foreground)">9. Agent 收到原生格式响应并执行工具命令</text>
-              <text x="730" y="378" font-size="12" fill="var(--muted-foreground)">含真实 Key 的命令安全执行 · 客户端零感知切换与脱敏</text>
+            <g class="svg-node biz-node" data-step="step-audit">
+              <rect x="768" y="344" width="322" height="74" rx="10" fill="var(--content)" stroke="var(--primary)" stroke-width="1.5" />
+              <text x="782" y="368" font-size="13" font-weight="700" fill="var(--foreground)">9. 防篡改零明文安全审计沉淀</text>
+              <text x="782" y="388" font-size="12" fill="var(--muted-foreground)">所有裁决、吊销、拦截写入 telemetry.json</text>
+              <text x="782" y="406" font-size="11.5" font-family="monospace" fill="var(--primary)">GET /api/audit · 零明文密钥</text>
             </g>
 
-            <path class="biz-edge" data-edge="normal,failover" d="M320 368 L368 368" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arrow-success)" />
-            <path class="biz-edge" data-edge="normal,failover" d="M664 368 L712 368" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arrow-success)" />
+            <!-- Row C Edges -->
+            <path class="biz-edge" data-edge="hitl,remote,failover" d="M344 381 L384 381" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arrow-success)" />
+            <path class="biz-edge" data-edge="hitl,remote,failover,block" d="M724 381 L764 381" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
           </svg>
         </div>
 
         <div class="detail-box">
           <div style="flex:1; min-width:260px;">
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:4px;">
-              <span id="biz-detail-badge" class="tag">场景 1 · 正常跨协议 + 脱敏还原</span>
-              <strong id="biz-detail-title">Claude Code 经灵鹊调用 DeepSeek，全程跨协议互转且密钥零泄露</strong>
+              <span id="biz-detail-badge" class="tag">场景 1 · 人机协作 + HITL 审批闭环</span>
+              <strong id="biz-detail-title">高风险任务自动挂起 HITL 门禁，由人类审阅 Diff 后批准或接管</strong>
             </div>
             <div id="biz-detail-desc" class="muted"></div>
           </div>
-          <span id="biz-detail-file" class="tag">server/proxy.ts</span>
+          <span id="biz-detail-file" class="tag">src/engine/collaboration.ts</span>
         </div>
       </section>
 
       <section id="tech-arch" class="panel">
         <div class="sec-head">
           <div>
-            <h2>二、系统分层技术架构图（双模控制平台 + 本地网关）</h2>
-            <div class="muted">点击任意架构层级查看职责边界、接口协议与隔离策略</div>
+            <h2>二、五层双模技术架构图（零信任安全 × 人机协作 × 多协议网关）</h2>
+            <div class="muted">点击任意架构层级查看职责边界、协议规范与数据隔离机制</div>
           </div>
         </div>
 
         <div class="svg-box">
-          <svg viewBox="0 0 1120 620" style="width:100%; min-width:920px; display:block;" role="img" aria-label="灵鹊 Pica 技术架构图">
+          <svg viewBox="0 0 1120 670" style="width:100%; min-width:940px; display:block;" role="img" aria-label="灵鹊 Pica v2 五层技术架构图">
+            <!-- L1 -->
             <g class="svg-node arch-node" data-layer="layer-clients">
-              <rect x="16" y="14" width="1088" height="92" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
-              <text x="32" y="38" font-size="12" font-weight="700" fill="var(--primary)">L1 · 接入层 — Coding Agents、终端 CLI 与浏览器客户端</text>
-              <rect x="32" y="50" width="196" height="42" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="75" font-size="12" font-weight="600" fill="var(--foreground)">Claude Code / Cline</text>
-              <rect x="242" y="50" width="196" height="42" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="254" y="75" font-size="12" font-weight="600" fill="var(--foreground)">Codex CLI (Responses)</text>
-              <rect x="452" y="50" width="196" height="42" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="464" y="75" font-size="12" font-weight="600" fill="var(--foreground)">Gemini / Antigravity CLI</text>
-              <rect x="662" y="50" width="210" height="42" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="674" y="75" font-size="12" font-weight="600" fill="var(--foreground)">OpenCode / Cursor / Zed</text>
-              <rect x="886" y="50" width="202" height="42" rx="8" fill="var(--content)" stroke="var(--primary)" stroke-width="1.2" />
-              <text x="898" y="75" font-size="12" font-weight="600" fill="var(--primary)">全局 CLI (bin/pica.mjs)</text>
+              <rect x="16" y="14" width="1088" height="88" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
+              <text x="32" y="36" font-size="12" font-weight="700" fill="var(--primary)">L1 · 接入与交互层 — 10 视图 Web 控制台、全局 CLI、Coding Agents 与远端隧道客户端</text>
+              <rect x="32" y="48" width="234" height="40" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="72" font-size="12" font-weight="600" fill="var(--foreground)">Web Console (10 视图 · 宣纸/夜羽)</text>
+              <rect x="280" y="48" width="218" height="40" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="292" y="72" font-size="12" font-weight="600" fill="var(--foreground)">10+ Coding CLI (Claude/Codex…)</text>
+              <rect x="512" y="48" width="294" height="40" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="524" y="72" font-size="12" font-weight="600" fill="var(--foreground)">远程团队 / CI (Tailscale · Cloudflare · SSH)</text>
+              <rect x="820" y="48" width="268" height="40" rx="8" fill="var(--content)" stroke="var(--primary)" stroke-width="1.2" />
+              <text x="832" y="72" font-size="12" font-weight="600" fill="var(--primary)">pica CLI (tenant/project/runtime/token)</text>
             </g>
 
-            <path d="M240 106 L240 132" stroke="var(--muted-foreground)" stroke-width="1.6" fill="none" marker-end="url(#arrow-muted)" />
-            <path d="M560 106 L560 132" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
-            <path d="M980 106 L980 132" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
+            <path d="M560 102 L560 124" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
 
-            <g class="svg-node arch-node" data-layer="layer-ui">
-              <rect x="16" y="136" width="384" height="224" rx="12" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.4" />
-              <text x="32" y="160" font-size="12" font-weight="700" fill="var(--chart-1)">L2 · 双模前端控制台 (React 19 + Vite)</text>
-              <rect x="32" y="174" width="352" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="195" font-size="12" font-weight="600" fill="var(--foreground)">7 大业务视图 + 菜单栏浮窗 + ⌘K + 内置终端</text>
-              <text x="44" y="213" font-size="12" fill="var(--muted-foreground)">Agents · 供应商池 · 路由 · 脱敏 · 网关 · 洞察 · 资料库</text>
-              <rect x="32" y="232" width="352" height="52" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="253" font-size="12" font-weight="600" fill="var(--foreground)">usePicaStore 双模状态层 + src/services/api.ts</text>
-              <text x="44" y="272" font-size="12" fill="var(--muted-foreground)">本地直连 /api/* 写盘 ｜ GitHub Pages 自动降级演练</text>
-              <rect x="32" y="294" width="352" height="52" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="315" font-size="12" font-weight="600" fill="var(--foreground)">同构核心引擎 (src/engine/*)</text>
-              <text x="44" y="334" font-size="12" fill="var(--muted-foreground)">masking.ts · routing.ts · protocol.ts · configDiff.ts</text>
+            <!-- L2 Security -->
+            <g class="svg-node arch-node" data-layer="layer-security">
+              <rect x="16" y="128" width="1088" height="96" rx="12" fill="var(--card)" stroke="var(--error)" stroke-width="1.4" />
+              <text x="32" y="150" font-size="12" font-weight="700" fill="var(--error)">L2 · 零信任接入与多租户安全层 (server/security.ts + src/engine/rbac.ts)</text>
+              <rect x="32" y="162" width="248" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="182" font-size="12" font-weight="600" fill="var(--foreground)">CIDR 白名单与反代边界校验</text>
+              <text x="44" y="200" font-size="11.5" fill="var(--muted-foreground)">仅信环回可信代理的 X-Forwarded-For</text>
+              <rect x="294" y="162" width="260" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="306" y="182" font-size="12" font-weight="600" fill="var(--foreground)">Scoped Bearer Token 认证</text>
+              <text x="306" y="200" font-size="11.5" fill="var(--muted-foreground)">SHA-256 + timingSafeEqual + 秒级吊销</text>
+              <rect x="568" y="162" width="256" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="580" y="182" font-size="12" font-weight="600" fill="var(--foreground)">5 级 RBAC &amp; 租户 Scope 隔离</text>
+              <text x="580" y="200" font-size="11.5" fill="var(--muted-foreground)">Owner / Admin / Maintainer / Dev / Viewer</text>
+              <rect x="838" y="162" width="250" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="850" y="182" font-size="12" font-weight="600" fill="var(--foreground)">预算熔断 &amp; 合规脱敏政策锁</text>
+              <text x="850" y="200" font-size="11.5" fill="var(--muted-foreground)">402 超额熔断 · 403 强制脱敏锁定</text>
             </g>
 
-            <path d="M400 248 L434 248" stroke="var(--chart-1)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
-            <text x="404" y="238" font-size="12" font-family="monospace" fill="var(--muted-foreground)">/api</text>
+            <path d="M320 224 L320 248" stroke="var(--chart-1)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
+            <path d="M800 224 L800 248" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
+
+            <!-- L3 Collab + Runtime & L4 Gateway side by side -->
+            <g class="svg-node arch-node" data-layer="layer-collab">
+              <rect x="16" y="252" width="510" height="190" rx="12" fill="var(--card)" stroke="var(--chart-1)" stroke-width="1.5" />
+              <text x="32" y="274" font-size="12" font-weight="700" fill="var(--chart-1)">L3 · 人机协作、项目管理与多运行时编排层</text>
+              <rect x="32" y="288" width="478" height="44" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="307" font-size="12" font-weight="600" fill="var(--foreground)">项目空间与预算管理 (Tenant → Project)</text>
+              <text x="44" y="324" font-size="11.5" fill="var(--muted-foreground)">绑定 Git 仓库、默认分支、路由池、资料库与日/月预算上限</text>
+              <rect x="32" y="340" width="478" height="44" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="359" font-size="12" font-weight="600" fill="var(--foreground)">人机看板与 HITL 审批引擎 (collaboration.ts)</text>
+              <text x="44" y="376" font-size="11.5" fill="var(--muted-foreground)">Worktree 隔离任务、Human↔AI 时间线、Diff 审阅与批准/打回/接管</text>
+              <rect x="32" y="392" width="478" height="38" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="415" font-size="12" font-weight="600" fill="var(--foreground)">6 类 Runtime Mesh + 实时 Probe (CLI / ACP / Docker / Local / Remote / MCP)</text>
+            </g>
+
+            <path d="M526 347 L556 347" stroke="var(--primary)" stroke-width="2" fill="none" marker-end="url(#arrow-primary)" />
 
             <g class="svg-node arch-node" data-layer="layer-gateway">
-              <rect x="438" y="136" width="666" height="224" rx="12" fill="var(--card)" stroke="var(--primary)" stroke-width="1.6" />
-              <text x="454" y="160" font-size="12" font-weight="700" fill="var(--primary)">L3 · 本地多协议网关服务端 (Node.js 22 · 127.0.0.1:3425 · dist/cli.mjs)</text>
-              <rect x="454" y="174" width="310" height="78" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="468" y="196" font-size="12" font-weight="700" fill="var(--foreground)">HTTP 入口与控制面 (server/index.ts)</text>
-              <text x="468" y="216" font-size="12" fill="var(--muted-foreground)">/v1/messages · /v1/responses · /v1/chat</text>
-              <text x="468" y="236" font-size="12" fill="var(--muted-foreground)">/api/* 管理接口 + dist/ 静态控制台托管</text>
-              <rect x="778" y="174" width="310" height="78" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="792" y="196" font-size="12" font-weight="700" fill="var(--foreground)">反向代理与中间件 (server/proxy.ts)</text>
-              <text x="792" y="216" font-size="12" fill="var(--muted-foreground)">onRequest 改写 · 首字节前故障重试循环</text>
-              <text x="792" y="236" font-size="12" fill="var(--muted-foreground)">HTTP 503 拦截 · 真实 Token 与费用统计</text>
-              <rect x="454" y="264" width="202" height="82" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="466" y="286" font-size="12" font-weight="700" fill="var(--foreground)">协议转换器</text>
-              <text x="466" y="306" font-size="12" font-family="monospace" fill="var(--muted-foreground)">translator.ts</text>
-              <text x="466" y="326" font-size="12" fill="var(--muted-foreground)">4 协议 JSON &amp; SSE</text>
-              <rect x="670" y="264" width="202" height="82" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="682" y="286" font-size="12" font-weight="700" fill="var(--foreground)">智能路由与熔断</text>
-              <text x="682" y="306" font-size="12" font-family="monospace" fill="var(--muted-foreground)">router.ts</text>
-              <text x="682" y="326" font-size="12" fill="var(--muted-foreground)">5 策略 · Retry-After</text>
-              <rect x="886" y="264" width="202" height="82" rx="8" fill="var(--content)" stroke="var(--chart-2)" stroke-width="1.2" />
-              <text x="898" y="286" font-size="12" font-weight="700" fill="var(--foreground)">流式脱敏与还原</text>
-              <text x="898" y="306" font-size="12" font-family="monospace" fill="var(--chart-2)">streamUnmask.ts</text>
-              <text x="898" y="326" font-size="12" fill="var(--muted-foreground)">跨包 {{...}} 拼接还原</text>
+              <rect x="560" y="252" width="544" height="190" rx="12" fill="var(--card)" stroke="var(--primary)" stroke-width="1.6" />
+              <text x="576" y="274" font-size="12" font-weight="700" fill="var(--primary)">L4 · 本地多协议网关与流式隐私脱敏层 (Node.js 22 · dist/cli.mjs 248KB)</text>
+              <rect x="576" y="288" width="250" height="66" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="588" y="308" font-size="12" font-weight="700" fill="var(--foreground)">HTTP 网关 &amp; 控制面</text>
+              <text x="588" y="326" font-size="11.5" font-family="monospace" fill="var(--muted-foreground)">server/index.ts · proxy.ts</text>
+              <text x="588" y="344" font-size="11.5" fill="var(--muted-foreground)">4 协议入口 + REST API v2</text>
+              <rect x="838" y="288" width="250" height="66" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="850" y="308" font-size="12" font-weight="700" fill="var(--foreground)">协议互转 &amp; 5 策略路由</text>
+              <text x="850" y="326" font-size="11.5" font-family="monospace" fill="var(--muted-foreground)">translator.ts · router.ts</text>
+              <text x="850" y="344" font-size="11.5" fill="var(--muted-foreground)">工具锁定 · 429 首字节前转移</text>
+              <rect x="576" y="364" width="512" height="66" rx="8" fill="var(--content)" stroke="var(--chart-2)" stroke-width="1.2" />
+              <text x="588" y="384" font-size="12" font-weight="700" fill="var(--foreground)">确定性本地脱敏与跨分片流式还原 (masking.ts + streamUnmask.ts)</text>
+              <text x="588" y="402" font-size="11.5" fill="var(--muted-foreground)">同值确定性占位符保活提示词缓存 · TCP 跨包自动缓冲还原 · 支持租户级合规锁</text>
+              <text x="588" y="420" font-size="11.5" fill="var(--chart-2)">原子改写本机 Agent 配置 (agentConfig.ts) 与统一资料库同步 (librarySync.ts)</text>
             </g>
 
-            <path d="M560 360 L560 390" stroke="var(--muted-foreground)" stroke-width="1.6" fill="none" marker-end="url(#arrow-muted)" />
-            <path d="M920 360 L920 390" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
+            <path d="M320 442 L320 468" stroke="var(--muted-foreground)" stroke-width="1.6" fill="none" marker-end="url(#arrow-muted)" />
+            <path d="M800 442 L800 468" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
 
+            <!-- L5 Storage & Upstream -->
             <g class="svg-node arch-node" data-layer="layer-storage">
-              <rect x="16" y="394" width="1088" height="100" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
-              <text x="32" y="418" font-size="12" font-weight="700" fill="var(--chart-3)">L4 · 本机持久化、加密权限密钥库与原子配置同步层</text>
-              <rect x="32" y="432" width="336" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="452" font-size="12" font-weight="600" fill="var(--foreground)">密钥与状态库 (server/storage.ts)</text>
-              <text x="44" y="470" font-size="12" font-family="monospace" fill="var(--muted-foreground)">~/.pica/secrets.json (0600) · telemetry.json</text>
-              <rect x="386" y="432" width="346" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="398" y="452" font-size="12" font-weight="600" fill="var(--foreground)">原子配置改写 (server/agentConfig.ts)</text>
-              <text x="398" y="470" font-size="12" font-family="monospace" fill="var(--muted-foreground)">~/.claude/settings.json · ~/.codex/config.toml</text>
-              <rect x="750" y="432" width="338" height="48" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="762" y="452" font-size="12" font-weight="600" fill="var(--foreground)">统一资料库同步 (server/librarySync.ts)</text>
-              <text x="762" y="470" font-size="12" font-family="monospace" fill="var(--muted-foreground)">CLAUDE.md · AGENTS.md · mcpServers (DNT=1)</text>
+              <rect x="16" y="472" width="1088" height="92" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
+              <text x="32" y="494" font-size="12" font-weight="700" fill="var(--chart-3)">L5a · 租户隔离本地持久化 (~/.pica · server/storage.ts)</text>
+              <rect x="32" y="506" width="336" height="46" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="526" font-size="12" font-weight="600" fill="var(--foreground)">config.json (0644 · 零密钥/零哈希)</text>
+              <text x="44" y="544" font-size="11.5" fill="var(--muted-foreground)">租户、项目、看板、运行时、远程策略与令牌摘要</text>
+              <rect x="386" y="506" width="346" height="46" rx="8" fill="var(--content)" stroke="var(--error)" stroke-width="1.1" />
+              <text x="398" y="526" font-size="12" font-weight="600" fill="var(--foreground)">secrets.json (0600 · 隔离凭据库)</text>
+              <text x="398" y="544" font-size="11.5" font-family="monospace" fill="var(--muted-foreground)">${tenantId}:${providerId} + __token_hash__:*</text>
+              <rect x="750" y="506" width="338" height="46" rx="8" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="762" y="526" font-size="12" font-weight="600" fill="var(--foreground)">telemetry.json &amp; backups/</text>
+              <text x="762" y="544" font-size="11.5" fill="var(--muted-foreground)">Token/费用历史、安全审计日志与 Agent 原始快照</text>
             </g>
 
-            <path d="M560 494 L560 518" stroke="var(--primary)" stroke-width="1.8" fill="none" marker-end="url(#arrow-primary)" />
+            <path d="M560 564 L560 584" stroke="var(--success)" stroke-width="1.8" fill="none" marker-end="url(#arrow-success)" />
 
             <g class="svg-node arch-node" data-layer="layer-upstream">
-              <rect x="16" y="522" width="1088" height="86" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
-              <text x="32" y="546" font-size="12" font-weight="700" fill="var(--success)">L5 · 上游模型套餐池与本机推理节点（统一池化调度）</text>
-              <rect x="32" y="558" width="254" height="36" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="44" y="581" font-size="12" font-weight="600" fill="var(--foreground)">订阅池：Claude / ChatGPT / Copilot</text>
-              <rect x="302" y="558" width="268" height="36" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="314" y="581" font-size="12" font-weight="600" fill="var(--foreground)">国产主力：DeepSeek / Kimi / GLM / Qwen</text>
-              <rect x="586" y="558" width="246" height="36" rx="8" fill="var(--content)" stroke="var(--card-border)" />
-              <text x="598" y="581" font-size="12" font-weight="600" fill="var(--foreground)">国际与聚合：Gemini / xAI / OpenRouter</text>
-              <rect x="848" y="558" width="240" height="36" rx="8" fill="var(--content)" stroke="var(--success)" stroke-width="1.2" />
-              <text x="860" y="581" font-size="12" font-weight="600" fill="var(--success)">本机免密：Ollama / LM Studio</text>
+              <rect x="16" y="588" width="1088" height="72" rx="12" fill="var(--card)" stroke="var(--border)" stroke-width="1.3" />
+              <text x="32" y="610" font-size="12" font-weight="700" fill="var(--success)">L5b · 统一模型套餐池、本机零外发推理与远端执行节点</text>
+              <rect x="32" y="620" width="254" height="30" rx="6" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="44" y="640" font-size="12" font-weight="600" fill="var(--foreground)">订阅池：Claude / ChatGPT / Copilot</text>
+              <rect x="302" y="620" width="268" height="30" rx="6" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="314" y="640" font-size="12" font-weight="600" fill="var(--foreground)">国产主力：DeepSeek / Kimi / GLM / Qwen</text>
+              <rect x="586" y="620" width="246" height="30" rx="6" fill="var(--content)" stroke="var(--card-border)" />
+              <text x="598" y="640" font-size="12" font-weight="600" fill="var(--foreground)">国际与聚合：Gemini / xAI / OpenRouter</text>
+              <rect x="848" y="620" width="240" height="30" rx="6" fill="var(--content)" stroke="var(--success)" stroke-width="1.2" />
+              <text x="860" y="640" font-size="12" font-weight="600" fill="var(--success)">本机与远端：Ollama / GPU Node</text>
             </g>
           </svg>
         </div>
 
         <div class="detail-box">
           <div style="flex:1; min-width:260px;">
-            <strong id="arch-detail-title">L3 · 本地多协议网关服务端 (Node.js 22 · 127.0.0.1:3425)</strong>
+            <strong id="arch-detail-title">L2 · 零信任接入与多租户安全层 (server/security.ts + src/engine/rbac.ts)</strong>
             <div id="arch-detail-desc" class="muted" style="margin-top:4px;">
-              仅基于 Node.js 22 内置 http / fs / fetch API 实现，通过 esbuild 编译为单个 153 KB 可执行文件 dist/cli.mjs。同时提供 OpenAI/Anthropic/Gemini 网关端点、Control Plane REST API 与 dist/ 静态控制台托管。
+              所有 /v1/* 模型代理与 /api/* 控制面接口均经过统一安全中间件校验：CIDR 白名单与反代边界防伪造、SHA-256 + timingSafeEqual 作用域令牌验证、5 级 RBAC 矩阵、租户归属隔离、项目预算 402 熔断与防篡改审计记录。
             </div>
           </div>
-          <span id="arch-detail-tag" class="tag">零外部运行时依赖</span>
+          <span id="arch-detail-tag" class="tag">前后端双重强制校验</span>
         </div>
       </section>
 
       <section id="modules" class="panel">
         <div class="sec-head">
           <div>
-            <h2>三、核心功能模块与代码结构映射</h2>
-            <div class="muted">前后端共享同一套类型与领域引擎，演练逻辑与本地生产网关完全一致</div>
+            <h2>三、代码结构与文档体系映射</h2>
+            <div class="muted">前后端共用同构领域引擎，确保 GitHub Pages 演练与本地生产网关行为一致</div>
           </div>
         </div>
         <div class="grid-3">
           <div class="sub-card">
-            <strong style="color:var(--primary)">本地网关与 CLI（server/）</strong>
+            <strong style="color:var(--primary)">本地网关、安全与 CLI（server/）</strong>
             <ul>
-              <li><code>server/index.ts</code> — HTTP 网关 + REST API + 静态托管</li>
-              <li><code>server/proxy.ts</code> — 中间件、脱敏、首字节前故障转移</li>
-              <li><code>server/translator.ts</code> — 4 协议 JSON 与 SSE 流式互转</li>
-              <li><code>server/router.ts</code> — 5 策略路由、工具锁定与熔断退避</li>
-              <li><code>server/streamUnmask.ts</code> — 递归脱敏与跨分片还原</li>
-              <li><code>server/storage.ts</code> — 0600 密钥库与遥测持久化</li>
-              <li><code>server/agentConfig.ts</code> — 原子配置读写与备份恢复</li>
-              <li><code>server/librarySync.ts</code> — 指令与 MCP 托管块同步</li>
-              <li><code>server/cli.ts</code> — 全局 CLI（start / ls / doctor / sync）</li>
+              <li><code>server/security.ts</code> — CIDR、反代边界、Scoped Token 与 RBAC</li>
+              <li><code>server/index.ts</code> — 4 协议入口 + Control Plane REST API v2</li>
+              <li><code>server/proxy.ts</code> — 预算熔断、合规脱敏锁、429 转移</li>
+              <li><code>server/storage.ts</code> — 租户隔离密钥库 (0600) 与审计落盘</li>
+              <li><code>server/translator.ts</code> — 4 协议 JSON &amp; SSE 双向互转</li>
+              <li><code>server/router.ts</code> — 5 策略智能路由与工具轮次锁定</li>
+              <li><code>server/streamUnmask.ts</code> — 深层脱敏与跨分片还原</li>
+              <li><code>server/agentConfig.ts</code> / <code>librarySync.ts</code> — 原子配置读写</li>
+              <li><code>server/cli.ts</code> — CLI v2（含 tenant/project/runtime/token）</li>
             </ul>
           </div>
           <div class="sub-card">
-            <strong style="color:var(--chart-1)">前端双模控制台（src/）</strong>
+            <strong style="color:var(--chart-1)">双模前端控制台（src/）</strong>
             <ul>
-              <li><code>src/store/usePicaStore.ts</code> — 本地 API / 离线双模状态</li>
-              <li><code>src/services/api.ts</code> — Control Plane REST 客户端</li>
-              <li><code>src/engine/masking.ts</code> — 确定性哈希、Luhn 与证件校验</li>
-              <li><code>src/engine/routing.ts</code> — 5 策略路由与模拟追踪</li>
-              <li><code>src/engine/protocol.ts</code> — 协议载荷生成与中间件执行</li>
-              <li><code>src/components/views/*</code> — 7 大完整交互视图</li>
-              <li><code>src/styles/tokens.css</code> — 宣纸·墨羽与夜羽双主题</li>
+              <li><code>src/engine/rbac.ts</code> — 5 级 RBAC 矩阵、CIDR 掩码与预算评估</li>
+              <li><code>src/engine/collaboration.ts</code> — 项目、看板与 HITL 状态机</li>
+              <li><code>src/engine/masking.ts</code> / <code>routing.ts</code> / <code>protocol.ts</code></li>
+              <li><code>src/components/views/WorkspaceView.tsx</code> — 协作看板与 HITL</li>
+              <li><code>src/components/views/AgentsView.tsx</code> — Agents + Runtime Mesh</li>
+              <li><code>src/components/views/RemoteAccessView.tsx</code> — 隧道与令牌</li>
+              <li><code>src/components/views/TenantsSecurityView.tsx</code> — 多租户与审计</li>
+              <li><code>src/store/usePicaStore.ts</code> / <code>src/services/api.ts</code> — 双模同步</li>
             </ul>
           </div>
           <div class="sub-card">
-            <strong style="color:var(--success)">打包、安装与 CI 验证</strong>
+            <strong style="color:var(--success)">技术文档、测试与交付</strong>
             <ul>
-              <li><code>scripts/build-server.mjs</code> — esbuild 打包纯 Node CLI</li>
-              <li><code>bin/pica.mjs</code> — 跨软链可执行入口</li>
-              <li><code>install.sh</code> — macOS/Linux 一键安装与卸载</li>
-              <li><code>tests/engine.test.ts</code> — 核心引擎单元测试</li>
-              <li><code>tests/gateway.integration.test.ts</code> — 端到端集成测试</li>
-              <li><code>.github/workflows/deploy-pages.yml</code> — CI 测试与 Pages 发布</li>
+              <li><code>docs/OSS_RESEARCH.md</code> — 2025–2026 开源生态调研报告</li>
+              <li><code>docs/COLLABORATION_DESIGN.md</code> — Pica v2 技术设计方案</li>
+              <li><code>docs/OPERATIONS_AND_API.md</code> — 运维、零信任与 API/CLI 手册</li>
+              <li><code>CHANGELOG.md</code> — v1.0.0 → v2.0.0 演进日志</li>
+              <li><code>tests/engine.test.ts</code> — 脱敏/路由/RBAC/CIDR/HITL 单测</li>
+              <li><code>tests/gateway.integration.test.ts</code> — 13 组端到端集成测试</li>
+              <li><code>.github/workflows/deploy-pages.yml</code> — CI 自动验证与发布</li>
             </ul>
           </div>
         </div>
@@ -421,27 +446,27 @@
 
       <section id="deploy" class="panel">
         <div class="sec-head">
-          <h2>四、双模运行对比与快速上手</h2>
+          <h2>四、快速上手与零信任远程访问命令</h2>
         </div>
         <div class="grid-2">
           <div class="sub-card">
-            <strong>本地生产模式（127.0.0.1:3425）</strong>
+            <strong>本机安装 + 多租户令牌签发</strong>
             <div class="muted" style="margin-top:6px;">
-              一键安装后在终端运行 <code>pica start</code>，同时托管控制台与多协议代理网关，密钥独立存储在 <code>~/.pica/secrets.json (0600)</code>，支持随时从 <code>~/.pica/backups/</code> 无损恢复原生配置。
+              安装后即可启动本地安全网关并通过 CLI 管理多租户、项目、多运行时与一次性 Scoped Token。
             </div>
             <pre>curl -fsSL https://raw.githubusercontent.com/lurui1997/pica/main/install.sh | sh
-pica provider add deepseek sk-你的真实Key
 pica start
-pica claude deepseek/deepseek-v4-pro</pre>
+pica tenant ls &amp;&amp; pica project ls &amp;&amp; pica runtime ls
+pica token create ci-bot --tenant=tenant-finsec --scopes=gateway:invoke</pre>
           </div>
           <div class="sub-card">
-            <strong>GitHub Pages 在线模式（免安装体验）</strong>
+            <strong>在线体验与开源仓库</strong>
             <div class="muted" style="margin-top:6px;">
-              每次推送至 <code>main</code> 分支自动运行单元测试与本地网关集成测试，通过后部署至 GitHub Pages。可直接在线使用本地脱敏对照台、四协议互转实验室、意图路由沙盒与原生配置生成器。
+              GitHub Pages 完整支持免安装演练人机协作看板、HITL 审批、RBAC 角色切换（如切换至 Viewer 验证拦截）、隧道配置生成与本地脱敏对照台。
             </div>
             <pre>GitHub 仓库：https://github.com/lurui1997/pica
 GitHub Pages：https://lurui1997.github.io/pica/
-开源许可证：MIT License</pre>
+版本：v2.0.0 · MIT License</pre>
           </div>
         </div>
       </section>
@@ -450,47 +475,55 @@ GitHub Pages：https://lurui1997.github.io/pica/
     <script>
       (function () {
         const SCENARIO_INFO = {
-          normal: {
-            badge: '场景 1 · 正常跨协议 + 脱敏还原',
-            title: 'Claude Code 经灵鹊调用 DeepSeek，全程跨协议互转且密钥零泄露',
-            desc: 'Anthropic Messages 请求经过中间件与本地脱敏（密钥替换为确定性 {{API_KEY_...}}）→ 意图路由命中目标模型 → 翻译为 OpenAI Chat 发往上游 → SSE 流式响应经 StreamUnmasker 跨分片还原真值并转回 Anthropic SSE 事件流。',
-            file: 'server/proxy.ts + server/translator.ts',
-            activeSteps: ['step-agent', 'step-mw', 'step-mask', 'step-router', 'step-translate', 'step-upstream', 'step-unmask', 'step-telemetry', 'step-return'],
+          hitl: {
+            badge: '场景 1 · 人机协作 + HITL 审批闭环',
+            title: '高风险任务自动挂起 HITL 门禁，由人类审阅 Diff 后批准、打回或接管',
+            desc: '人类在项目空间创建高风险任务并派发至指定运行时（如 Claude Code 或 Docker Worktree Sandbox）→ 状态自动挂起为 awaiting_approval 并生成 Diff 预览 → Maintainer/Owner 在审批队列完成裁决 → 同步更新任务时间线与防篡改安全审计日志。',
+            file: 'src/engine/collaboration.ts + server/index.ts',
+            activeSteps: ['step-ingress', 'step-sec', 'step-budget', 'step-runtime', 'step-mask', 'step-route', 'step-unmask', 'step-hitl', 'step-audit'],
+          },
+          remote: {
+            badge: '场景 2 · 零信任远程令牌 + 跨协议脱敏还原',
+            title: '远端团队经 Tailscale/Cloudflare 携 Scoped Token 接入，租户密钥严格隔离',
+            desc: '外部客户端携带 Authorization: Bearer pica_tok_... → 服务端校验环回反代 X-Forwarded-For 与 CIDR 白名单 → 比对 0600 secrets.json 中 SHA-256 哈希与租户归属 → 通过预算门禁后执行本地脱敏与四协议互转 → 跨分片 SSE 还原真值并累计项目花费。',
+            file: 'server/security.ts + server/proxy.ts',
+            activeSteps: ['step-ingress', 'step-sec', 'step-budget', 'step-runtime', 'step-mask', 'step-route', 'step-unmask', 'step-audit'],
           },
           failover: {
-            badge: '场景 2 · 429 限流首字节前故障转移',
-            title: '主账号触发 429 Retry-After，客户端在首字节到达前无感切换备用套餐',
-            desc: '路由组 group/opus-anywhere 优先尝试 Claude Max，上游返回 HTTP 429 与 Retry-After 响应头 → GatewayRouter 自动记录退避窗口 → 在未向客户端写入任何响应字节前切至 Copilot 候选节点并成功返回 HTTP 200（响应头附带 x-pica-failover-count: 1）。',
+            badge: '场景 3 · 429 限流首字节前无感故障转移',
+            title: '主订阅触发 429 Retry-After，网关在首字节输出前自动切至备用通道',
+            desc: 'GatewayRouter 检测到上游返回 HTTP 429 / 402 / 5xx → 按 Retry-After 标记退避窗口 → 在未向客户端输出首个字节前无缝切换下一候选模型并返回 HTTP 200（附带 x-pica-failover-count 响应头）。',
             file: 'server/router.ts + server/proxy.ts',
-            activeSteps: ['step-agent', 'step-mw', 'step-mask', 'step-router', 'step-translate', 'step-upstream', 'step-failover', 'step-unmask', 'step-telemetry', 'step-return'],
+            activeSteps: ['step-ingress', 'step-sec', 'step-budget', 'step-runtime', 'step-mask', 'step-route', 'step-failover', 'step-unmask', 'step-audit'],
           },
           block: {
-            badge: '场景 3 · 敏感信息本地拦截 (HTTP 503)',
-            title: '提示词命中高危 Block 策略，请求在本地中止且上游收到 0 字节',
-            desc: '当用户在脱敏规则中为 API Key 或私钥启用「拦截 (block)」模式时，maskDeepObject 命中后立即中止请求管线，将脱敏后的类型/长度/前缀记入本地审计日志，并向 Agent 返回 HTTP 503，绝不放行至任何模型厂商。',
-            file: 'server/streamUnmask.ts + src/engine/masking.ts',
-            activeSteps: ['step-agent', 'step-mw', 'step-mask', 'step-block'],
+            badge: '场景 4 · 合规锁 / 权限拦截 / 预算熔断',
+            title: '越权访问 (403)、吊销令牌 (401)、预算超限 (402) 或高危敏感词 (503) 立即拒止',
+            desc: '包括：Viewer 尝试审批返回 403、吊销 Token 返回 401、强合规租户尝试关闭脱敏返回 403 pica_tenant_policy_locked、项目日预算耗尽返回 402 pica_budget_exceeded，以及命中 Block 脱敏规则返回 503；全部 0 字节外发并记入安全审计。',
+            file: 'server/security.ts + server/proxy.ts',
+            activeSteps: ['step-ingress', 'step-sec', 'step-budget', 'step-deny', 'step-audit'],
           },
         };
         const STEP_DETAILS = {
-          'step-agent': { badge: '步骤 1 · 接入', title: 'Coding Agent 发起原生协议请求', desc: 'Claude Code、Codex、Gemini CLI 等无需改造，只需通过 pica 原子写入配置或设置 *_BASE_URL=http://127.0.0.1:3425，照常使用自身原生协议发请求。', file: 'server/agentConfig.ts' },
-          'step-mw': { badge: '步骤 2 · 中间件', title: '网关 onRequest 中间件流水线', desc: '按序执行 model-map 别名映射、param-override 参数覆写、system-prompt 规范前置与 word-guard 危险命令守卫；配置异常时按容错原则原样放行。', file: 'src/engine/protocol.ts' },
-          'step-mask': { badge: '步骤 3 · 本地隐私脱敏', title: '深层递归扫描与确定性占位符替换', desc: '跳过 role/model/id 等协议结构字段，对所有文本与工具参数执行 API Key、PEM 私钥、JWT、含 @ 密码的 DB URL、Luhn 银行卡、手机号、证件号与自定义词典替换；同一值永远生成相同占位符以保活提示词缓存。', file: 'server/streamUnmask.ts + src/engine/masking.ts' },
-          'step-block': { badge: '步骤 3b · 拦截保护', title: '本地熔断拦截（HTTP 503）', desc: '命中 block 规则或脱敏引擎故障时直接拒绝请求，零外发、原值不落盘，仅在 telemetry.json 的 maskAudit 记录类型、长度与 4 位前缀。', file: 'server/proxy.ts' },
-          'step-router': { badge: '步骤 4 · 智能调度', title: '5 大路由策略 + 同轮工具调用锁定', desc: '支持按意图（Intent）、智能重置感知（Reset-Aware）、顺序故障转移、轮询与最少用量优先；同一对话轮次内的后续工具调用自动锁定原模型，避免重复分类与破坏思维链。', file: 'server/router.ts' },
-          'step-translate': { badge: '步骤 5 · 翻译与鉴权', title: '四协议双向转换 + 0600 多 Key 轮询', desc: '同协议零拷贝透传，跨协议通过 UnifiedChatRequest 转换为目标上游格式；实时从 ~/.pica/secrets.json 轮询提取厂商 Key 并注入对应鉴权头。', file: 'server/translator.ts + server/storage.ts' },
-          'step-upstream': { badge: '步骤 6 · 上游推理', title: '向真实上游供应商发起 HTTP / SSE 请求', desc: '通过 Node.js 原生 fetch 发起带超时控制的上游调用；上游厂商自始至终只看到脱敏后的占位符，完全接触不到本机真实凭据。', file: 'server/proxy.ts' },
-          'step-failover': { badge: '步骤 6b · 无感容灾', title: '429 / 402 / 5xx 首字节前自动故障转移', desc: '依据上游 Retry-After 头标记限流退避时长，在未向客户端输出首个字节前无缝重试队列中的下一个健康上游。', file: 'server/router.ts' },
-          'step-unmask': { badge: '步骤 7 · 流式还原', title: 'SSE 逆向协议翻译 + 跨分片占位符还原', desc: 'StreamUnmasker 在文本/思考增量层缓冲尾部不完整的 {{... 片段，即使占位符被 TCP/SSE 拆成两帧也能完整拼接并还原为真值。', file: 'server/streamUnmask.ts + server/translator.ts' },
-          'step-telemetry': { badge: '步骤 8 · 遥测记账', title: '真实 Token、缓存命中与成本核算', desc: '从非流式 JSON 或 SSE 尾帧提取 Token 与缓存读取量，按供应商定价模型折算成本并持久化至 ~/.pica/telemetry.json。', file: 'server/storage.ts' },
-          'step-return': { badge: '步骤 9 · 闭环交付', title: 'Agent 零感知收到原生回复并安全执行工具', desc: '响应头附带 x-pica-routed-model、x-pica-failover-count 与 x-pica-masked-count 便于观测；Agent 执行的命令与文件写入均包含真实值。', file: 'server/proxy.ts' },
+          'step-ingress': { badge: '步骤 1 · 接入', title: '人机协作操作、Coding Agent 或远端隧道请求', desc: '支持 Web 控制台、pica CLI、10+ 本机 Agent 及 Tailscale / Cloudflare / SSH 隧道传入的 HTTP/SSE 请求，携带 x-pica-tenant / x-pica-project / Authorization 凭证。', file: 'server/index.ts' },
+          'step-sec': { badge: '步骤 2 · 零信任鉴权', title: 'CIDR 白名单 + Scoped Token + 5 级 RBAC', desc: '仅在启用 tlsTerminatedByProxy 且物理对端为环回时取用 X-Forwarded-For；使用 SHA-256 + timingSafeEqual 校验令牌，强制验证租户归属与角色权限矩阵。', file: 'server/security.ts + src/engine/rbac.ts' },
+          'step-budget': { badge: '步骤 3 · 预算门禁', title: '项目、租户与令牌三层预算评估', desc: '每次模型推理前计算当前项目日/月消耗、租户月消耗及令牌日消耗，超额即刻触发 HTTP 402 熔断止损。', file: 'src/engine/rbac.ts + server/proxy.ts' },
+          'step-deny': { badge: '步骤 3b · 拦截拒止', title: '规范错误码拦截与零明文 Deny 审计', desc: '根据拦截原因返回 401/402/403/503，绝不向上游外发任何字节，同时写入来源 IP、主体与原因至 securityAudit。', file: 'server/security.ts' },
+          'step-runtime': { badge: '步骤 4 · 多运行时编排', title: '6 类统一运行时网格与 Worktree 隔离', desc: '统一调度本机 CLI、ACP 服务器、Docker Worktree 沙盒、Ollama、远端 GPU 节点与 MCP Host，支持实时 HTTP/控制面探活。', file: 'server/index.ts + AgentsView.tsx' },
+          'step-mask': { badge: '步骤 5 · 脱敏与合规锁', title: '确定性隐私脱敏与强合规租户强制锁定', desc: '替换 API Key、私钥、JWT、含 @ 数据库密码与 PII 为确定性占位符；Regulated 租户自动强制开启且拒绝关闭。', file: 'src/engine/masking.ts + server/streamUnmask.ts' },
+          'step-route': { badge: '步骤 6 · 路由与隔离取钥', title: '5 策略路由、4 协议翻译与租户命名空间密钥', desc: '按 ${tenantId}:${providerId} 读取 0600 密钥库（隔离租户严禁回退默认池），完成 Anthropic / Responses / Chat / Gemini 双向互转。', file: 'server/router.ts + server/translator.ts' },
+          'step-failover': { badge: '步骤 6b · 首字节前转移', title: '429 / 402 / 5xx 自动故障转移', desc: '解析 Retry-After 退避窗口并在首字节到达客户端前无感重试下一健康上游。', file: 'server/router.ts' },
+          'step-unmask': { badge: '步骤 7 · 还原与记账', title: '跨分片流式还原与多维消费记账', desc: 'StreamUnmasker 自动缓冲跨包 {{...}} 还原真值，并将本次 Token 与费用同步归集到 Agent、项目、租户与 Scoped Token。', file: 'server/streamUnmask.ts + server/storage.ts' },
+          'step-hitl': { badge: '步骤 8 · HITL 人工把关', title: '高风险操作人工审批与人机交接', desc: '人类工程师在看板审阅 Diff 与任务时间线，执行批准放行、打回修改或人工接管，确保关键变更始终受人类监督。', file: 'src/engine/collaboration.ts + WorkspaceView.tsx' },
+          'step-audit': { badge: '步骤 9 · 审计沉淀', title: '防篡改零明文安全审计日志', desc: '持久化所有 Allow/Deny 安全事件与 HITL 决策记录，支持在控制台按租户与结果过滤检索。', file: 'server/storage.ts + TenantsSecurityView.tsx' },
         };
         const ARCH_DETAILS = {
-          'layer-clients': { title: 'L1 · 接入层 — Coding Agents、全局 CLI 与浏览器', tag: '零侵入接入', desc: '兼容 Claude Code、Codex CLI、Gemini CLI、OpenCode、Cursor CLI、Copilot CLI、Goose、Cline、Zed、Antigravity CLI 及任意支持自定义 Base URL 的客户端。' },
-          'layer-ui': { title: 'L2 · 双模前端控制台（React 19 + TypeScript + Vanilla CSS）', tag: '离线演练 / 本地直连自动切换', desc: '采用宣纸·墨羽浅色与夜羽深色双主题。访问 http://127.0.0.1:3425 时自动直连后端 /api/*；部署在 GitHub Pages 时静默运行浏览器同构引擎。' },
-          'layer-gateway': { title: 'L3 · 本地多协议网关服务端（Node.js 22 · 127.0.0.1:3425）', tag: 'esbuild 单文件 153KB', desc: '纯 Node 内置模块实现，集成了四协议网关入口、中间件流水线、深层脱敏与跨分片流式还原、五策略智能路由与熔断退避、Control Plane REST API 以及 dist/ 静态托管。' },
-          'layer-storage': { title: 'L4 · 本机持久化、0600 密钥库与原子配置同步层', tag: '原子 renameSync + 首次自动备份', desc: '配置与密钥严格分库存储（config.json 与 0600 权限 secrets.json），/api/state 永不返回明文密钥；修改本机 Agent 配置前自动备份至 ~/.pica/backups/。' },
-          'layer-upstream': { title: 'L5 · 上游模型套餐池与本机推理节点', tag: '订阅 + API + 本机统一池化', desc: '将 Claude Max、ChatGPT Pro、GitHub Copilot、Google Gemini 订阅套餐与 DeepSeek、Kimi、智谱 GLM、通义千问、OpenRouter 以及免密本机 Ollama / LM Studio 统一纳入同一路由池。' },
+          'layer-clients': { title: 'L1 · 接入与交互层 — 10 视图 Web 控制台、全局 CLI 与远端接入', tag: '双模运行 · 零侵入', desc: '包含人机协作看板、多运行时网格、远程隧道与令牌管理、多租户与 RBAC 等 10 个视图；支持本机 127.0.0.1:3425 直连或 GitHub Pages 免安装演练。' },
+          'layer-security': { title: 'L2 · 零信任接入与多租户安全层 (server/security.ts + src/engine/rbac.ts)', tag: '前后端双重强制校验', desc: '统一守护所有数据面与控制面入口：反代边界 CIDR 校验、SHA-256 作用域令牌认证、5 级 RBAC 权限矩阵、租户归属隔离、预算熔断与合规脱敏锁定。' },
+          'layer-collab': { title: 'L3 · 人机协作、项目管理与多运行时编排层', tag: 'Worktree + HITL + 6 类运行时', desc: '围绕 Tenant → Project → Task → Runtime → HITL 组织研发流，支持 6 类异构运行时注册与实时探活。' },
+          'layer-gateway': { title: 'L4 · 本地多协议网关与流式脱敏层 (Node.js 22 · dist/cli.mjs 248KB)', tag: '零外部运行时依赖单包', desc: '纯 Node.js 内置模块打包，实现 4 协议无损互转、5 策略路由与 429 首字节前转移、跨分片流式脱敏还原及本机 Agent 原子配置改写。' },
+          'layer-storage': { title: 'L5a · 租户隔离本地持久化 (~/.pica)', tag: '0600 密钥库 + 原子落盘', desc: 'config.json 零密钥/零哈希；secrets.json (0600) 隔离存储租户 API Key 与令牌 SHA-256 哈希；telemetry.json 留存遥测与零明文安全审计。' },
+          'layer-upstream': { title: 'L5b · 统一模型套餐池、本机零外发推理与远端执行节点', tag: '订阅 + API + 本机 + 远端池化', desc: '将 Claude Max、ChatGPT Pro、Copilot、DeepSeek、Kimi、GLM、Gemini、Ollama 与远端 GPU 工作节点统一纳入调度。' },
         };
 
         const scenarioBtns = Array.from(document.querySelectorAll('.scenario-btn'));
@@ -535,7 +568,7 @@ GitHub Pages：https://lurui1997.github.io/pica/
           document.documentElement.setAttribute('data-theme', isDark ? 'light' : 'dark');
           themeBtn.textContent = isDark ? '切换夜羽深色' : '切换宣纸浅色';
         });
-        applyScenario('normal');
+        applyScenario('hitl');
       })();
     </script>
   </body>
