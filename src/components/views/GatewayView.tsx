@@ -63,11 +63,10 @@ export const GatewayView: React.FC<GatewayViewProps> = ({
     <div>
       <div className="page-hero">
         <div>
-          <h1 className="page-hero-title">一个网关，通吃所有 API。</h1>
+          <h1 className="page-hero-title">四协议在本地无损互转。</h1>
           <p className="page-hero-desc">
-            Codex 只认 OpenAI Responses，Claude Code 只认 Anthropic Messages。灵鹊在{' '}
-            <code className="mono">127.0.0.1:{state.gatewayPort}</code> 双向无损互转四大协议
-            （流式输出、工具调用、思维链与缓存标记全部保留），并支持可插拔 JavaScript 中间件。
+            零信任协议网关让 Codex 的 Responses 与 Claude Code 的 Messages 在{' '}
+            <code className="mono">127.0.0.1:{state.gatewayPort}</code> 相遇。流式输出、工具调用、思维链与缓存标记全部保留。
           </p>
         </div>
         <div className="page-hero-actions">
@@ -108,16 +107,7 @@ export const GatewayView: React.FC<GatewayViewProps> = ({
         </div>
 
         <div className="surface-card-body">
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              marginBottom: 16,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="protocol-lab-bar">
             <div className="segmented">
               {PROTOCOLS.map((p) => (
                 <button

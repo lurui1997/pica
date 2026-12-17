@@ -9,6 +9,7 @@ import {
   decideApprovalInState,
   moveTaskStatusInState,
 } from '../src/engine/collaboration';
+import { isLoopbackIp, normalizeIp } from '../src/engine/rbac';
 import { runPrivacyMasking } from '../src/engine/masking';
 import type {
   AgentProfile,
@@ -42,7 +43,12 @@ import {
 import { syncLibraryToDisk } from './librarySync';
 import { handleGatewayProxy } from './proxy';
 import { GatewayRouter } from './router';
-import { authenticateAndAuthorize, issueScopedTokenMaterial } from './security';
+import {
+  authenticateAndAuthorize,
+  denyControlPlaneRequest,
+  isAllowedControlPlaneOrigin,
+  issueScopedTokenMaterial,
+} from './security';
 import { PicaLocalStore } from './storage';
 
 const MIME_TYPES: Record<string, string> = {
@@ -75,14 +81,30 @@ function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown
   });
 }
 
-function sendJson(res: http.ServerResponse, status: number, payload: unknown): void {
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': CORS_HEADERS,
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
-  });
-  res.end(JSON.stringify(payload, null, 2));
+const CORS_METHODS = 'GET, POST, PATCH, PUT, DELETE, OPTIONS';
+
+function applyCors(
+  req: http.IncomingMessage,
+  headers: Record<string, string>,
+  surface: 'control' | 'proxy'
+): void {
+  if (surface === 'proxy') {
+    headers['Access-Control-Allow-Origin'] = '*';
+    headers['Access-Control-Allow-Headers'] = CORS_HEADERS;
+    headers['Access-Control-Allow-Methods'] = CORS_METHODS;
+    return;
+  }
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  const socketIp = normalizeIp(req.socket?.remoteAddress);
+  if (
+    origin &&
+    isAllowedControlPlaneOrigin(origin, req.headers.host, isLoopbackIp(socketIp))
+  ) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Vary'] = 'Origin';
+    headers['Access-Control-Allow-Headers'] = CORS_HEADERS;
+    headers['Access-Control-Allow-Methods'] = CORS_METHODS;
+  }
 }
 
 function hydrateWithRuntimeHealth(
@@ -142,18 +164,41 @@ export async function createPicaServer(
       : path.resolve(__dirname, '../dist'));
 
   const server = http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+    const pathname = reqUrl.pathname;
+    const controlPlane = pathname === '/api' || pathname.startsWith('/api/');
+
+    const sendJson = (_res: http.ServerResponse, status: number, payload: unknown): void => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json; charset=utf-8',
+      };
+      applyCors(req, headers, controlPlane ? 'control' : 'proxy');
+      _res.writeHead(status, headers);
+      _res.end(JSON.stringify(payload, null, 2));
+    };
+
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': CORS_HEADERS,
-        'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
-      });
+      if (controlPlane) {
+        const denied = denyControlPlaneRequest(req);
+        if (denied) {
+          sendJson(res, denied.status, { error: denied.message, type: denied.errorType });
+          return;
+        }
+      }
+      const headers: Record<string, string> = {};
+      applyCors(req, headers, controlPlane ? 'control' : 'proxy');
+      res.writeHead(204, headers);
       res.end();
       return;
     }
 
-    const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${port}`);
-    const pathname = reqUrl.pathname;
+    if (controlPlane) {
+      const denied = denyControlPlaneRequest(req);
+      if (denied) {
+        sendJson(res, denied.status, { error: denied.message, type: denied.errorType });
+        return;
+      }
+    }
 
     // ------------------------------------------------------------------
     // 1. Real Gateway Proxy Endpoints (Gated by Security Middleware)

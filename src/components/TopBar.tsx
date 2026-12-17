@@ -12,12 +12,12 @@ const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
     subtitle: '本机 Coding CLI 原子改写 + ACP / Docker 沙盒 / Ollama / 远程节点实时探活',
   },
   providers: {
-    title: '套餐与供应商池',
-    subtitle: 'Claude Max · ChatGPT Pro · Copilot · Coding Plan 与租户隔离密钥池',
+    title: '供应商池',
+    subtitle: '订阅与 API 密钥按租户隔离，只向本机运行时供能',
   },
   routing: {
-    title: '智能路由实验室',
-    subtitle: '按意图分类、重置窗口感知与首字节前无感故障转移',
+    title: '智能调度',
+    subtitle: '按任务意图调度运行时与模型，重置窗口感知与首字节前故障转移',
   },
   remote: {
     title: '零信任远程访问与隧道',
@@ -37,7 +37,7 @@ const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
   },
   insights: {
     title: '用量与额度洞察',
-    subtitle: 'Token、缓存命中率、费用核算与上下文窗口占用透视',
+    subtitle: '按项目与运行时核算 Token、缓存命中与预算占用',
   },
   library: {
     title: '统一资料库同步',
@@ -127,7 +127,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </select>
         </div>
 
-        <div className="segmented" role="group" aria-label="快捷方案切换">
+        <div className="segmented topbar-profiles" role="group" aria-label="快捷方案切换">
           {state.profiles.slice(0, 4).map((p) => (
             <button
               key={p.id}
@@ -148,7 +148,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="预览 macOS 菜单栏快速切换面板"
         >
           <PanelTop size={14} />
-          <span>菜单栏</span>
+          <span className="topbar-action-label">菜单栏</span>
         </button>
 
         <button
@@ -158,7 +158,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="打开内置 pica CLI 终端"
         >
           <Terminal size={14} />
-          <span>CLI</span>
+          <span className="topbar-action-label">CLI</span>
         </button>
 
         <button
@@ -168,7 +168,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="打开命令面板 (⌘K)"
         >
           <Command size={13} />
-          <span className="kbd">⌘K</span>
+          <span className="kbd topbar-action-label">⌘K</span>
         </button>
       </div>
     </header>

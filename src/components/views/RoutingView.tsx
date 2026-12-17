@@ -111,10 +111,10 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
     <div>
       <div className="page-hero">
         <div>
-          <h1 className="page-hero-title">每轮对话用对模型，额度永不断供。</h1>
+          <h1 className="page-hero-title">按任务意图调度，额度不断供。</h1>
           <p className="page-hero-desc">
-            将多个订阅与 API 编组为一个虚拟模型名（如 <code className="mono">group/{group.id}</code>）。
-            实时测试意图分类、工具轮次锁定与 429 限流无感故障转移。
+            调度策略跟着任务与运行时走。多个订阅与 API 编成虚拟模型名（如{' '}
+            <code className="mono">group/{group.id}</code>），用来验证意图分类、工具轮次锁定与 429 无感转移。
           </p>
         </div>
         <div className="page-hero-actions">
@@ -218,7 +218,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
             <input
               className="input"
-              style={{ flex: 1, minWidth: 260 }}
+              style={{ flex: '1 1 220px', minWidth: 0, maxWidth: '100%' }}
               value={promptInput}
               onChange={(e) => setPromptInput(e.target.value)}
               placeholder="输入任意开发指令，测试路由组会如何分配模型…"
@@ -235,7 +235,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
 
           {/* Animated Topology SVG */}
           <div className="topology-wrap" style={{ marginBottom: 18 }}>
-            <svg viewBox="0 0 960 230" width="100%" style={{ display: 'block', minWidth: 720 }}>
+            <svg className="topology-svg" viewBox="0 0 960 230" width="100%" role="img" aria-label="调度拓扑">
               {/* Left node: Agent */}
               <rect x="14" y="74" width="224" height="82" rx="12" fill="var(--bg-surface)" stroke="var(--border-default)" />
               <text x="30" y="103" fontSize="13" fontWeight="600" fill="var(--ink-primary)">Claude Code</text>

@@ -9,6 +9,7 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
+  max-width: 100%;
   background: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-sans);
@@ -32,6 +33,7 @@ body::before {
 
 #root {
   min-height: 100%;
+  max-width: 100%;
 }
 
 button,

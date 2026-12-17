@@ -174,7 +174,7 @@ export const RemoteAccessView: React.FC<RemoteAccessViewProps> = ({
         <div>
           <h1 className="page-hero-title">零信任远程访问与隧道</h1>
           <p className="page-hero-desc">
-            拒绝把本地模型网关直接裸露在公网：选择 Tailscale / Cloudflare / SSH 反向隧道与可控 CIDR 白名单，为每个远端成员或 CI Runner 签发绑定租户与预算上限的 Scoped Token。
+            不要把本地协议网关裸露在公网。用 Tailscale、Cloudflare 或 SSH 反向隧道，加上 CIDR 白名单，为每个远端成员或 CI 签发绑定租户与预算的 Scoped Token。
           </p>
         </div>
         <div className="page-hero-actions">

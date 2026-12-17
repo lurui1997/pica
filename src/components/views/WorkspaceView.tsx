@@ -373,6 +373,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
               <span className="tag tag-mono">路由池: {activeProject?.routingGroupId}</span>
             </div>
             <div className="surface-card-body">
+              <div className="kanban-board-scroll">
               <div className="kanban-grid">
                 {COLUMNS.map((col) => {
                   const colTasks = projectTasks.filter((t) =>
@@ -422,6 +423,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                     </div>
                   );
                 })}
+              </div>
               </div>
             </div>
           </div>

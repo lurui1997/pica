@@ -156,10 +156,10 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
     <div>
       <div className="page-hero">
         <div>
-          <h1 className="page-hero-title">每个 Agent，各用各的模型。</h1>
+          <h1 className="page-hero-title">多运行时，在同一张网格上。</h1>
           <p className="page-hero-desc">
-            把买过的 Claude Max、ChatGPT Pro、Copilot、Coding Plan 与本机模型汇进同一网关，
-            点一下即刻原子改写 Agent 配置文件，注释与缩进原样保留。
+            本机 CLI、ACP、Docker 沙盒、Ollama、远程节点与 MCP 共用一套调度。
+            点一下即刻原子改写配置文件，注释与缩进原样保留。
           </p>
         </div>
         <div className="page-hero-actions">

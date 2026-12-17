@@ -1,6 +1,6 @@
 {
   "name": "pica-gateway",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": false,
   "description": "灵鹊 Pica v2 — 人机协作、多运行时网格、项目管理、零信任远程访问与多租户 RBAC 协议网关平台",
   "type": "module",
