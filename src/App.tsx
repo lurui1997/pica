@@ -1,29 +1,58 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { CliDrawer } from './components/CliDrawer';
 import { CommandPalette } from './components/CommandPalette';
+import { DemoModeNotice } from './components/DemoModeNotice';
+import { LocalRunGuide } from './components/LocalRunGuide';
 import { MenuBarPopover } from './components/MenuBarPopover';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { AgentsView } from './components/views/AgentsView';
-import { GatewayView } from './components/views/GatewayView';
-import { InsightsView } from './components/views/InsightsView';
-import { LibraryView } from './components/views/LibraryView';
-import { MaskingView } from './components/views/MaskingView';
-import { ProvidersView } from './components/views/ProvidersView';
-import { RemoteAccessView } from './components/views/RemoteAccessView';
-import { RoutingView } from './components/views/RoutingView';
-import { TenantsSecurityView } from './components/views/TenantsSecurityView';
-import { WorkspaceView } from './components/views/WorkspaceView';
+import { hashForSection, isKnownSectionHash, sectionFromHash } from './lib/hashRoute';
+import { canProbeLocalGateway } from './lib/runtimeEnv';
 import { usePicaStore } from './store/usePicaStore';
 import type { NavSection } from './types/pica';
+
+const WorkspaceView = lazy(() =>
+  import('./components/views/WorkspaceView').then((m) => ({ default: m.WorkspaceView }))
+);
+const AgentsView = lazy(() =>
+  import('./components/views/AgentsView').then((m) => ({ default: m.AgentsView }))
+);
+const ProvidersView = lazy(() =>
+  import('./components/views/ProvidersView').then((m) => ({ default: m.ProvidersView }))
+);
+const RoutingView = lazy(() =>
+  import('./components/views/RoutingView').then((m) => ({ default: m.RoutingView }))
+);
+const RemoteAccessView = lazy(() =>
+  import('./components/views/RemoteAccessView').then((m) => ({ default: m.RemoteAccessView }))
+);
+const TenantsSecurityView = lazy(() =>
+  import('./components/views/TenantsSecurityView').then((m) => ({ default: m.TenantsSecurityView }))
+);
+const MaskingView = lazy(() =>
+  import('./components/views/MaskingView').then((m) => ({ default: m.MaskingView }))
+);
+const GatewayView = lazy(() =>
+  import('./components/views/GatewayView').then((m) => ({ default: m.GatewayView }))
+);
+const InsightsView = lazy(() =>
+  import('./components/views/InsightsView').then((m) => ({ default: m.InsightsView }))
+);
+const LibraryView = lazy(() =>
+  import('./components/views/LibraryView').then((m) => ({ default: m.LibraryView }))
+);
 
 export const App: React.FC = () => {
   const store = usePicaStore();
   const { state } = store;
 
-  const [activeSection, setActiveSection] = useState<NavSection>('workspace');
+  const [activeSection, setActiveSection] = useState<NavSection>(() =>
+    typeof window === 'undefined' ? 'workspace' : sectionFromHash(window.location.hash)
+  );
+  const [guideOpen, setGuideOpen] = useState(false);
+  const directConnect = canProbeLocalGateway();
   const [pickerAgentId, setPickerAgentId] = useState<string | null>(null);
   const [menuBarOpen, setMenuBarOpen] = useState(false);
   const [cliOpen, setCliOpen] = useState(false);
@@ -47,6 +76,28 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const navigateTo = useCallback((section: NavSection) => {
+    setActiveSection(section);
+    const next = hashForSection(section);
+    if (window.location.hash !== next) {
+      window.location.hash = next;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isKnownSectionHash(window.location.hash)) {
+      const next = hashForSection(sectionFromHash(window.location.hash));
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${next}`
+      );
+    }
+    const onHash = () => setActiveSection(sectionFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
   const handleCopy = (text: string, label: string) => {
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).catch(() => {});
@@ -62,16 +113,18 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <Sidebar
         active={activeSection}
-        onSelect={setActiveSection}
+        onSelect={navigateTo}
         state={state}
         localGatewayLive={store.localGatewayLive}
+        offerDirectConnect={directConnect}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
         onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
         onToggleCurrency={store.toggleCurrency}
         onResetDemo={store.resetDemoState}
         onConnectGateway={() => {
-          void store.connectLocalGateway(false);
+          if (directConnect) void store.connectLocalGateway(false);
+          else setGuideOpen(true);
         }}
         onRefreshGateway={() => {
           void store.refreshFromGateway();
@@ -102,9 +155,11 @@ export const App: React.FC = () => {
         />
 
         <main
-          className="workspace-content"
+          className={`workspace-content ${activeSection === 'workspace' ? 'workspace-wide' : ''}`}
           style={{ paddingBottom: cliOpen ? 340 : 64 }}
         >
+          {!store.localGatewayLive && <DemoModeNotice onNavigate={navigateTo} />}
+          <Suspense fallback={<div className="view-fallback">正在展开这一页…</div>}>
           {activeSection === 'workspace' && (
             <WorkspaceView
               state={state}
@@ -227,6 +282,7 @@ export const App: React.FC = () => {
               onCopyText={handleCopy}
             />
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -256,7 +312,7 @@ export const App: React.FC = () => {
       {cmdOpen && (
         <CommandPalette
           state={state}
-          onNavigate={setActiveSection}
+          onNavigate={navigateTo}
           onApplyProfile={store.applyProfile}
           onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
           onToggleCli={() => setCliOpen((v) => !v)}
@@ -272,6 +328,14 @@ export const App: React.FC = () => {
           onSetAgentModel={store.setAgentModel}
           onApplyProfile={store.applyProfile}
           onSetTheme={store.setTheme}
+        />
+      )}
+
+      {guideOpen && (
+        <LocalRunGuide
+          port={state.gatewayPort}
+          onClose={() => setGuideOpen(false)}
+          onCopy={handleCopy}
         />
       )}
 

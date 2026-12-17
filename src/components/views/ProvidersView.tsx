@@ -159,10 +159,10 @@ export const ProvidersView: React.FC<ProvidersViewProps> = ({
     <div>
       <div className="page-hero">
         <div>
-          <h1 className="page-hero-title">所有套餐，一池通用。</h1>
+          <h1 className="page-hero-title">供应商池只为本机运行时供能。</h1>
           <p className="page-hero-desc">
-            为一个 Agent 买的订阅，所有 Agent 都能用。密钥只保留在灵鹊本地内存中，
-            任何 Agent 永远看不到你的真实 Key；支持模拟限流与余额耗尽来验证自动故障转移。
+            订阅与 API Key 留在本地密钥库，并按租户隔离。各运行时经网关取用，
+            永远看不到真实密钥；也可以模拟限流与余额耗尽，验证故障转移。
           </p>
         </div>
         <div className="page-hero-actions">

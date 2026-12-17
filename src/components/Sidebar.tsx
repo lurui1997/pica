@@ -22,6 +22,7 @@ interface SidebarProps {
   onSelect: (section: NavSection) => void;
   state: PicaState;
   localGatewayLive: boolean;
+  offerDirectConnect: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onToggleTheme: () => void;
@@ -36,6 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelect,
   state,
   localGatewayLive,
+  offerDirectConnect,
   mobileOpen,
   onCloseMobile,
   onToggleTheme,
@@ -80,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'routing',
-      label: '智能路由实验室',
+      label: '智能调度',
       icon: <GitBranch size={15} />,
       badge: String(state.groups.length),
     },
@@ -202,7 +204,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               style={{ width: '100%' }}
               onClick={onConnectGateway}
             >
-              连接本地网关 127.0.0.1:{state.gatewayPort}
+              {offerDirectConnect
+                ? `连接本地网关 127.0.0.1:${state.gatewayPort}`
+                : '查看本地运行指南'}
             </button>
           )}
         </div>

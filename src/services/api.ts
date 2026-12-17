@@ -37,10 +37,12 @@ async function requestJson<T>(
   init?: RequestInit,
   ctx?: ApiContextHeaders
 ): Promise<T> {
+  const method = (init?.method || 'GET').toUpperCase();
+  const isWrite = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
   const res = await fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
-      ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(isWrite ? { 'Content-Type': 'application/json' } : {}),
       ...buildContextHeaders(ctx),
       ...(init?.headers ?? {}),
     },

@@ -27,10 +27,10 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ state, onCopyText })
     <div>
       <div className="page-hero">
         <div>
-          <h1 className="page-hero-title">每一枚 Token，清清楚楚。</h1>
+          <h1 className="page-hero-title">用量、额度与预算，一眼可核。</h1>
           <p className="page-hero-desc">
-            按 Agent、上游套餐与会话核算 Input、Cache 命中、推理 Token 与折算花费；
-            订阅额度即将重置且余额充裕时提前提醒，不浪费每一分订阅费。
+            按项目、运行时与上游套餐核算 Token 与花费。窗口即将重置时提前提醒，
+            避免订阅额度空转。
           </p>
         </div>
         <div className="page-hero-actions">
@@ -61,7 +61,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ state, onCopyText })
               {soonestResetProvider.name} 距离窗口重置仅剩{' '}
               <strong className="tabular">{soonestResetProvider.quotaResetInMinutes} 分钟</strong>，
               当前仍有 <strong className="tabular">{100 - (soonestResetProvider.quotaUsedPct ?? 0)}%</strong>{' '}
-              额度剩余。智能路由已自动优先调度该套餐。
+              额度剩余。调度策略已优先消耗即将重置的额度。
             </span>
           </div>
           <span className="tag tag-accent">Reset-Aware 激活中</span>
@@ -78,7 +78,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ state, onCopyText })
             </span>
           </div>
           <div className="metric-value tabular">{fmtMoney(totalCost7d)}</div>
-          <div className="metric-note">订阅池 + 意图路由显著摊薄 API 开销</div>
+          <div className="metric-note">订阅池与意图调度摊薄了 API 开销</div>
         </div>
 
         <div className="metric-cell">

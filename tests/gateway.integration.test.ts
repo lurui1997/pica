@@ -11,6 +11,42 @@ interface MockRequestLog {
   bodyText: string;
 }
 
+function rawHttp(
+  baseUrl: string,
+  path: string,
+  opts: { method?: string; headers?: Record<string, string>; body?: string }
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; text: string; json: Record<string, unknown> }> {
+  const url = new URL(path, baseUrl);
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: url.hostname,
+        port: url.port,
+        path: `${url.pathname}${url.search}`,
+        method: opts.method || 'GET',
+        headers: opts.headers,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.from(c)));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json: Record<string, unknown> = {};
+          try {
+            json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+          } catch {
+            json = {};
+          }
+          resolve({ status: res.statusCode || 0, headers: res.headers, text, json });
+        });
+      }
+    );
+    req.on('error', reject);
+    if (opts.body) req.write(opts.body);
+    req.end();
+  });
+}
+
 async function runIntegrationTests() {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'pica-int-'));
   const picaHome = path.join(tmpRoot, '.pica');
@@ -335,7 +371,10 @@ async function runIntegrationTests() {
     assert.ok(writtenCodex.includes('# >>> pica:begin'));
 
     // Restore Claude from backup
-    await fetch(`${pica.baseUrl}/api/agents/claude-code/restore`, { method: 'POST' });
+    await fetch(`${pica.baseUrl}/api/agents/claude-code/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
     const restoredClaude = JSON.parse(fs.readFileSync(claudeSettingsPath, 'utf8')) as {
       model: string;
       env?: unknown;
@@ -344,7 +383,10 @@ async function runIntegrationTests() {
     assert.equal(restoredClaude.env, undefined);
 
     // 6. Real library sync writes <!-- pica:begin --> into CLAUDE.md and mcpServers with DO_NOT_TRACK
-    const syncRes = await fetch(`${pica.baseUrl}/api/library/sync`, { method: 'POST' });
+    const syncRes = await fetch(`${pica.baseUrl}/api/library/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
     assert.equal(syncRes.status, 200);
     const claudeMd = fs.readFileSync(path.join(claudeDir, 'CLAUDE.md'), 'utf8');
     assert.ok(claudeMd.includes('<!-- pica:begin inst-clean-code -->'));
@@ -452,6 +494,7 @@ async function runIntegrationTests() {
 
     const revokeRes = await fetch(`${pica.baseUrl}/api/tokens/${issued.token.id}`, {
       method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
     });
     assert.equal(revokeRes.status, 200);
 
@@ -602,11 +645,98 @@ async function runIntegrationTests() {
 
     const probeRes = await fetch(`${pica.baseUrl}/api/runtimes/rt-claude-local/probe`, {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
     });
     assert.equal(probeRes.status, 200);
     const probeJson = (await probeRes.json()) as { ok: boolean; status: string };
     assert.equal(probeJson.ok, true);
     assert.equal(probeJson.status, 'online');
+
+    // 14. Control-plane CSRF / DNS-rebinding guards
+    const tokenCountBefore = pica.store.getConfig().scopedTokens.length;
+    const crossSite = await rawHttp(pica.baseUrl, '/api/tokens', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name: 'csrf-json' }),
+    });
+    assert.equal(crossSite.status, 403, 'Cross-site Origin must be rejected');
+    assert.equal(crossSite.headers['access-control-allow-origin'], undefined);
+    assert.equal(crossSite.json.type, 'pica_origin_rejected');
+
+    const simplePost = await rawHttp(pica.baseUrl, '/api/tokens', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://evil.example',
+        'Content-Type': 'text/plain',
+      },
+      body: JSON.stringify({ name: 'csrf-simple' }),
+    });
+    assert.ok(
+      simplePost.status === 403 || simplePost.status === 415,
+      'text/plain simple cross-site POST must be rejected'
+    );
+    assert.notEqual(simplePost.headers['access-control-allow-origin'], '*');
+    assert.ok(!simplePost.text.includes('plainToken'));
+
+    const textPlainLocal = await rawHttp(pica.baseUrl, '/api/tokens', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ name: 'plain-no-origin' }),
+    });
+    assert.equal(textPlainLocal.status, 415, 'text/plain writes must be rejected even without Origin');
+    assert.equal(textPlainLocal.json.type, 'pica_content_type_rejected');
+
+    const forgedHost = await rawHttp(pica.baseUrl, '/api/state', {
+      method: 'GET',
+      headers: { Host: 'attacker.example' },
+    });
+    assert.equal(forgedHost.status, 403, 'Forged Host on /api/state must be rejected');
+    assert.equal(forgedHost.json.type, 'pica_host_rejected');
+
+    const forgedHostScan = await rawHttp(pica.baseUrl, '/api/agents/scan', {
+      method: 'POST',
+      headers: {
+        Host: 'attacker.example',
+        'Content-Type': 'application/json',
+      },
+    });
+    assert.equal(forgedHostScan.status, 403, 'Forged Host on POST /api/agents/scan must be rejected');
+    assert.equal(pica.store.getConfig().scopedTokens.length, tokenCountBefore);
+
+    const localOriginOk = await rawHttp(pica.baseUrl, '/api/tokens', {
+      method: 'POST',
+      headers: {
+        Origin: 'http://127.0.0.1:5173',
+        'Content-Type': 'application/json',
+        Host: new URL(pica.baseUrl).host,
+      },
+      body: JSON.stringify({ name: 'local-ui-token', scopes: ['gateway:invoke'] }),
+    });
+    assert.equal(localOriginOk.status, 200, 'Local Vite origin must still issue tokens');
+    assert.equal(localOriginOk.headers['access-control-allow-origin'], 'http://127.0.0.1:5173');
+    assert.notEqual(localOriginOk.headers['access-control-allow-origin'], '*');
+    assert.ok(String(localOriginOk.json.plainToken || '').startsWith('pica_tok_'));
+
+    const preflightEvil = await rawHttp(pica.baseUrl, '/api/tokens', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://evil.example',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    });
+    assert.equal(preflightEvil.status, 403);
+    assert.notEqual(preflightEvil.headers['access-control-allow-origin'], '*');
+
+    const proxyStillOpen = await rawHttp(pica.baseUrl, '/v1/models', {
+      method: 'GET',
+      headers: { Origin: 'https://editor.example' },
+    });
+    assert.equal(proxyStillOpen.status, 200, '/v1 proxy must stay reachable for compatible clients');
+    assert.equal(proxyStillOpen.headers['access-control-allow-origin'], '*');
 
     console.log(
       '✓ All Pica v2 local gateway integration tests passed (v1 proxy/failover/unmasking/disk + v2 RBAC/tokens/multi-tenant/CIDR/budget/HITL/runtime probe).'

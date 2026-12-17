@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+      body {
+        background: #f5f3ee;
+        color: #171715;
+        font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
+      }
+      .frame {
+        box-sizing: border-box;
+        width: 1200px;
+        height: 630px;
+        padding: 64px 72px 0;
+        position: relative;
+      }
+      .mark {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+        background: #171715;
+        display: grid;
+        place-items: center;
+      }
+      .kicker {
+        margin-top: 28px;
+        font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 18px;
+        letter-spacing: 0.18em;
+        color: #0f6d72;
+        font-weight: 600;
+      }
+      h1 {
+        margin: 14px 0 0;
+        font-size: 78px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      h1 span { color: #525049; font-style: italic; }
+      .lead {
+        margin: 22px 0 0;
+        max-width: 860px;
+        font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 30px;
+        line-height: 1.45;
+        color: #3c3a36;
+        font-weight: 500;
+      }
+      .pills {
+        display: flex;
+        gap: 12px;
+        margin-top: 28px;
+        font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 18px;
+      }
+      .pill {
+        border: 1px solid rgba(23, 23, 21, 0.14);
+        background: #fff;
+        border-radius: 999px;
+        padding: 8px 16px;
+        color: #171715;
+      }
+      .foot {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        height: 72px;
+        background: #171715;
+        color: #f7f5f0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 72px;
+        font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 18px;
+        letter-spacing: 0.04em;
+      }
+      .foot b { color: #3fb5b2; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="frame">
+      <div class="mark">
+        <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+          <path d="M10 46C20 30 32 18 54 10C48 24 41 35 28 44L10 46Z" fill="#F7F5F0"/>
+          <path d="M28 44C40 36 50 25 56 12C52 30 42 45 22 52L28 44Z" fill="#1C7C7D"/>
+          <circle cx="46" cy="18" r="2.4" fill="#171715"/>
+        </svg>
+      </div>
+      <div class="kicker">LOCAL AGENT CONTROL PLANE</div>
+      <h1>灵鹊 <span>Pica</span></h1>
+      <p class="lead">本地 AI Agent 的人机协作、多运行时调度与零信任协议网关平台</p>
+      <div class="pills">
+        <span class="pill">HITL 审批</span>
+        <span class="pill">多运行时</span>
+        <span class="pill">四协议互转</span>
+        <span class="pill">本机脱敏</span>
+      </div>
+      <div class="foot">
+        <span>宣纸 · 墨羽</span>
+        <span><b>开源</b> · 本机运行 · 在线演练</span>
+      </div>
+    </div>
+  </body>
+</html>

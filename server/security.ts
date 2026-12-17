@@ -140,6 +140,105 @@ function logDenyAudit(
   store.recordSecurityAudit(ev);
 }
 
+const CONTROL_PLANE_WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+function singleHeader(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+/** Host must be a loopback name. Blocks DNS rebinding onto 127.0.0.1. */
+export function isLoopbackHostHeader(hostHeader: string | string[] | undefined): boolean {
+  const raw = singleHeader(hostHeader)?.trim().toLowerCase();
+  if (!raw || /[\s/\\@]/.test(raw)) return false;
+  let url: URL;
+  try {
+    url = new URL(`http://${raw}`);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return false;
+  const hostname = url.hostname;
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+}
+
+export function isJsonContentType(value: string | string[] | undefined): boolean {
+  const raw = singleHeader(value);
+  if (!raw) return false;
+  const media = raw.split(';')[0]?.trim().toLowerCase();
+  return media === 'application/json';
+}
+
+/**
+ * Browser control-plane calls may come from the gateway origin or the Vite dev
+ * origin (localhost / 127.0.0.1, any port). CLI and curl omit Origin.
+ * A non-loopback same-origin console (Tailscale / tunnel) is allowed only when
+ * the page origin host matches the request Host — DNS rebinding stays blocked
+ * because loopback sockets must already present a loopback Host.
+ */
+export function isAllowedControlPlaneOrigin(
+  origin: string | undefined,
+  hostHeader: string | string[] | undefined,
+  loopbackSocket: boolean
+): boolean {
+  if (!origin) return true;
+  if (origin === 'null') return false;
+  let originHost = '';
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    originHost = url.hostname;
+  } catch {
+    return false;
+  }
+  if (originHost === 'localhost' || originHost === '127.0.0.1' || originHost === '::1') {
+    return true;
+  }
+  if (loopbackSocket) return false;
+  const rawHost = singleHeader(hostHeader)?.trim();
+  if (!rawHost) return false;
+  try {
+    return new URL(`http://${rawHost}`).hostname === originHost;
+  } catch {
+    return false;
+  }
+}
+
+export interface ControlPlaneDenial {
+  status: 403 | 415;
+  errorType: string;
+  message: string;
+}
+
+export function denyControlPlaneRequest(req: http.IncomingMessage): ControlPlaneDenial | null {
+  const socketIp = normalizeIp(req.socket?.remoteAddress);
+  const loopback = isLoopbackIp(socketIp);
+  if (loopback && !isLoopbackHostHeader(req.headers.host)) {
+    return {
+      status: 403,
+      errorType: 'pica_host_rejected',
+      message: '控制面仅接受 127.0.0.1 / localhost 的 Host，已拒绝疑似 DNS 重绑定请求。',
+    };
+  }
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  if (!isAllowedControlPlaneOrigin(origin, req.headers.host, loopback)) {
+    return {
+      status: 403,
+      errorType: 'pica_origin_rejected',
+      message: '控制面拒绝跨站 Origin。请从本机控制台或 CLI 访问。',
+    };
+  }
+  const method = (req.method || 'GET').toUpperCase();
+  if (CONTROL_PLANE_WRITE_METHODS.has(method) && !isJsonContentType(req.headers['content-type'])) {
+    return {
+      status: 415,
+      errorType: 'pica_content_type_rejected',
+      message: '控制面写操作仅接受 Content-Type: application/json。',
+    };
+  }
+  return null;
+}
+
 export function authenticateAndAuthorize(
   req: http.IncomingMessage,
   store: PicaLocalStore,

@@ -38,6 +38,16 @@ jobs:
           GITHUB_PAGES: "true"
         run: npm run build
 
+      - name: Prepare GitHub Pages artifact
+        run: |
+          rm -f dist/server.mjs dist/cli.mjs
+          mkdir -p dist/overview
+          cp docs/pica-overview.html dist/overview/index.html
+          test ! -e dist/server.mjs
+          test ! -e dist/cli.mjs
+          test -f dist/index.html
+          test -f dist/overview/index.html
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
