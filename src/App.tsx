@@ -3,13 +3,20 @@ import { CheckCircle2 } from 'lucide-react';
 import { CliDrawer } from './components/CliDrawer';
 import { CommandPalette } from './components/CommandPalette';
 import { DemoModeNotice } from './components/DemoModeNotice';
-import { LocalRunGuide } from './components/LocalRunGuide';
 import { MenuBarPopover } from './components/MenuBarPopover';
 import { ModelPickerModal } from './components/ModelPickerModal';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { hashForSection, isKnownSectionHash, sectionFromHash } from './lib/hashRoute';
-import { canProbeLocalGateway } from './lib/runtimeEnv';
+import { QuickstartView } from './components/views/QuickstartView';
+import { WelcomeView } from './components/views/WelcomeView';
+import {
+  hashForSection,
+  hashToken,
+  resolveSurface,
+  sectionFromToken,
+  type AppSurface,
+} from './lib/hashRoute';
+import { canProbeLocalGateway, wantsLocalConsole } from './lib/runtimeEnv';
 import { usePicaStore } from './store/usePicaStore';
 import type { NavSection } from './types/pica';
 
@@ -48,10 +55,15 @@ export const App: React.FC = () => {
   const store = usePicaStore();
   const { state } = store;
 
-  const [activeSection, setActiveSection] = useState<NavSection>(() =>
-    typeof window === 'undefined' ? 'workspace' : sectionFromHash(window.location.hash)
+  const [surface, setSurface] = useState<AppSurface>(() =>
+    typeof window === 'undefined'
+      ? { kind: 'console', section: 'workspace' }
+      : resolveSurface({
+          hostname: window.location.hostname,
+          search: window.location.search,
+          hash: window.location.hash,
+        })
   );
-  const [guideOpen, setGuideOpen] = useState(false);
   const directConnect = canProbeLocalGateway();
   const [pickerAgentId, setPickerAgentId] = useState<string | null>(null);
   const [menuBarOpen, setMenuBarOpen] = useState(false);
@@ -76,27 +88,64 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const navigateTo = useCallback((section: NavSection) => {
-    setActiveSection(section);
+  const readSurface = useCallback(
+    () =>
+      resolveSurface({
+        hostname: window.location.hostname,
+        search: window.location.search,
+        hash: window.location.hash,
+      }),
+    []
+  );
+
+  const syncSurface = useCallback(() => {
+    const next = readSurface();
+    setSurface(next);
+    if (next.kind !== 'console') return;
+    const token = hashToken(window.location.hash);
+    const canonical = hashForSection(next.section);
+    const unknown = token !== '' && token !== 'welcome' && sectionFromToken(token) === null;
+    const shouldRewrite = token === '' || token === 'setup' || unknown;
+    const local = wantsLocalConsole(window.location.hostname, window.location.search);
+    if (shouldRewrite && (token === 'setup' || local) && window.location.hash !== canonical) {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${canonical}`
+      );
+    }
+  }, [readSurface]);
+
+  const openConsole = useCallback((section: NavSection) => {
     const next = hashForSection(section);
     if (window.location.hash !== next) {
       window.location.hash = next;
+    } else {
+      setSurface({ kind: 'console', section });
+    }
+  }, []);
+
+  const openLanding = useCallback(() => {
+    const next = '#/welcome';
+    if (window.location.hash !== next) {
+      window.location.hash = next;
+    } else {
+      setSurface({ kind: 'landing' });
     }
   }, []);
 
   useEffect(() => {
-    if (!isKnownSectionHash(window.location.hash)) {
-      const next = hashForSection(sectionFromHash(window.location.hash));
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}${next}`
-      );
-    }
-    const onHash = () => setActiveSection(sectionFromHash(window.location.hash));
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+    syncSurface();
+    window.addEventListener('hashchange', syncSurface);
+    return () => window.removeEventListener('hashchange', syncSurface);
+  }, [syncSurface]);
+
+  useEffect(() => {
+    document.title =
+      surface.kind === 'landing'
+        ? '灵鹊 Pica — 跑在你本机的 AI Agent 网关'
+        : '灵鹊 Pica 控制台';
+  }, [surface.kind]);
 
   const handleCopy = (text: string, label: string) => {
     if (navigator.clipboard?.writeText) {
@@ -109,22 +158,63 @@ export const App: React.FC = () => {
     ? state.agents.find((a) => a.id === pickerAgentId) ?? null
     : null;
 
+  const activeSection: NavSection = surface.kind === 'console' ? surface.section : 'quickstart';
+  const toggleTheme = () => store.setTheme(state.theme === 'light' ? 'dark' : 'light');
+
+  const commandPalette = cmdOpen ? (
+    <CommandPalette
+      state={state}
+      onNavigate={openConsole}
+      onApplyProfile={store.applyProfile}
+      onToggleTheme={toggleTheme}
+      onToggleCli={() => setCliOpen((v) => !v)}
+      onPickAgent={(id) => setPickerAgentId(id)}
+      onOpenWelcome={openLanding}
+      onClose={() => setCmdOpen(false)}
+    />
+  ) : null;
+
+  const toast = store.toast ? (
+    <div className="toast" role="status" aria-live="polite">
+      <CheckCircle2 size={15} color="var(--jade)" />
+      <span>{store.toast}</span>
+    </div>
+  ) : null;
+
+  if (surface.kind === 'landing') {
+    return (
+      <>
+        <WelcomeView
+          theme={state.theme}
+          showLocalShortcut={directConnect}
+          onToggleTheme={toggleTheme}
+          onOpenQuickstart={() => openConsole('quickstart')}
+          onOpenDemo={() => openConsole('gateway')}
+          onOpenConsole={() => openConsole('workspace')}
+        />
+        {commandPalette}
+        {toast}
+      </>
+    );
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
         active={activeSection}
-        onSelect={navigateTo}
+        onSelect={openConsole}
+        onOpenWelcome={openLanding}
         state={state}
         localGatewayLive={store.localGatewayLive}
         offerDirectConnect={directConnect}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
-        onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
+        onToggleTheme={toggleTheme}
         onToggleCurrency={store.toggleCurrency}
         onResetDemo={store.resetDemoState}
         onConnectGateway={() => {
           if (directConnect) void store.connectLocalGateway(false);
-          else setGuideOpen(true);
+          else openConsole('quickstart');
         }}
         onRefreshGateway={() => {
           void store.refreshFromGateway();
@@ -152,14 +242,25 @@ export const App: React.FC = () => {
           onApplyProfile={store.applyProfile}
           onSwitchTenant={store.switchTenant}
           onSetActiveRole={store.setActiveRole}
+          onOpenWelcome={openLanding}
         />
 
         <main
           className={`workspace-content ${activeSection === 'workspace' ? 'workspace-wide' : ''}`}
           style={{ paddingBottom: cliOpen ? 340 : 64 }}
         >
-          {!store.localGatewayLive && <DemoModeNotice onNavigate={navigateTo} />}
+          {!store.localGatewayLive && activeSection !== 'quickstart' && (
+            <DemoModeNotice onNavigate={openConsole} />
+          )}
           <Suspense fallback={<div className="view-fallback">正在展开这一页…</div>}>
+          {activeSection === 'quickstart' && (
+            <QuickstartView
+              port={state.gatewayPort}
+              canProbe={directConnect}
+              onCopy={handleCopy}
+            />
+          )}
+
           {activeSection === 'workspace' && (
             <WorkspaceView
               state={state}
@@ -309,17 +410,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {cmdOpen && (
-        <CommandPalette
-          state={state}
-          onNavigate={navigateTo}
-          onApplyProfile={store.applyProfile}
-          onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
-          onToggleCli={() => setCliOpen((v) => !v)}
-          onPickAgent={(id) => setPickerAgentId(id)}
-          onClose={() => setCmdOpen(false)}
-        />
-      )}
+      {commandPalette}
 
       {cliOpen && (
         <CliDrawer
@@ -331,20 +422,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {guideOpen && (
-        <LocalRunGuide
-          port={state.gatewayPort}
-          onClose={() => setGuideOpen(false)}
-          onCopy={handleCopy}
-        />
-      )}
-
-      {store.toast && (
-        <div className="toast" role="status" aria-live="polite">
-          <CheckCircle2 size={15} color="var(--jade)" />
-          <span>{store.toast}</span>
-        </div>
-      )}
+      {toast}
     </div>
   );
 };

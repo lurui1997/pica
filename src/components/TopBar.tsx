@@ -1,47 +1,51 @@
 import React from 'react';
-import { Command, Menu, PanelTop, Terminal } from 'lucide-react';
+import { Command, Home, Menu, PanelTop, Terminal } from 'lucide-react';
 import type { NavSection, PicaState, TenantRole } from '../types/pica';
 
 const SECTION_META: Record<NavSection, { title: string; subtitle: string }> = {
+  quickstart: {
+    title: '快速上手',
+    subtitle: '在本机启动网关，并把 Coding Agent 接进来',
+  },
   workspace: {
-    title: '人机协作与项目管理',
-    subtitle: 'Git Worktree 隔离任务、人类↔AI 时间线、高风险 HITL 审批门与项目预算熔断',
+    title: '人机协作看板',
+    subtitle: '任务看板、人工审批和项目预算',
   },
   agents: {
-    title: '多运行时与 Agent 中心',
-    subtitle: '本机 Coding CLI 原子改写 + ACP / Docker 沙盒 / Ollama / 远程节点实时探活',
+    title: 'Agent 接入',
+    subtitle: 'Claude Code、Codex、Cursor 等客户端如何接到网关',
   },
   providers: {
-    title: '供应商池',
-    subtitle: '订阅与 API 密钥按租户隔离，只向本机运行时供能',
+    title: '供应商与模型',
+    subtitle: '订阅和 API 密钥按租户留在本机',
   },
   routing: {
-    title: '智能调度',
-    subtitle: '按任务意图调度运行时与模型，重置窗口感知与首字节前故障转移',
+    title: '模型路由与故障转移',
+    subtitle: '按意图挑选模型，遇到 429 在首字节前换路',
   },
   remote: {
-    title: '零信任远程访问与隧道',
-    subtitle: 'Tailscale · Cloudflare · SSH Tunnel + CIDR 白名单与 Scoped Bearer Token',
+    title: '零信任远程访问',
+    subtitle: 'Tailscale、Cloudflare、SSH 与作用域令牌',
   },
   tenants: {
-    title: '多租户隔离与安全治理',
-    subtitle: '租户命名空间、强制隐私脱敏锁定、5 级 RBAC 权限矩阵与防篡改审计日志',
+    title: '多租户与 RBAC',
+    subtitle: '租户隔离、角色权限和安全策略',
   },
   masking: {
-    title: '隐私脱敏引擎',
-    subtitle: '出境前本地替换为确定性占位符，流式回复与工具参数原样还原',
+    title: '隐私脱敏',
+    subtitle: '敏感内容离开电脑前换成占位符，回来再还原',
   },
   gateway: {
-    title: '协议网关与中间件',
-    subtitle: 'Anthropic Messages · OpenAI Responses · Chat · Gemini 双向无损互转',
+    title: '协议翻译与网关',
+    subtitle: 'Anthropic、OpenAI、Gemini 在本机互相翻译',
   },
   insights: {
-    title: '用量与额度洞察',
-    subtitle: '按项目与运行时核算 Token、缓存命中与预算占用',
+    title: '洞察与审计',
+    subtitle: '用量、费用和安全审计',
   },
   library: {
-    title: '统一资料库同步',
-    subtitle: '指令、MCP 服务器与技能只写一次，按原生格式同步至各 Agent',
+    title: '资料库',
+    subtitle: '指令和 MCP 写一次，同步到各个 Agent',
   },
 };
 
@@ -57,6 +61,7 @@ interface TopBarProps {
   onApplyProfile: (profileId: string) => void;
   onSwitchTenant: (tenantId: string) => void;
   onSetActiveRole: (role: TenantRole) => void;
+  onOpenWelcome: () => void;
 }
 
 const ROLES: TenantRole[] = ['owner', 'admin', 'maintainer', 'developer', 'viewer'];
@@ -73,6 +78,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onApplyProfile,
   onSwitchTenant,
   onSetActiveRole,
+  onOpenWelcome,
 }) => {
   const meta = SECTION_META[active];
 
@@ -140,6 +146,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           ))}
         </div>
+
+        <button
+          id="btn-topbar-welcome"
+          className="btn btn-sm"
+          onClick={onOpenWelcome}
+          title="返回产品入口"
+        >
+          <Home size={14} />
+          <span className="topbar-action-label">入口</span>
+        </button>
 
         <button
           id="btn-menubar-popover"

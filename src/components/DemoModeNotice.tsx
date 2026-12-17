@@ -66,9 +66,15 @@ export const DemoModeNotice: React.FC<DemoModeNoticeProps> = ({ onNavigate }) =>
       {bannerOn && (
         <div className="demo-banner" role="status">
           <p>
-            当前为在线演练模式 · 数据仅存于本浏览器 · 本地运行请执行{' '}
-            <code className="mono">npm start</code>
+            这是在线演练：操作只留在这个浏览器里，不会改本机配置，也不会发给真实模型。
           </p>
+          <button
+            id="btn-banner-quickstart"
+            className="btn btn-sm"
+            onClick={() => onNavigate('quickstart')}
+          >
+            本地安装
+          </button>
           <button
             className="btn btn-sm btn-ghost demo-dismiss"
             onClick={() => {

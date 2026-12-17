@@ -9,6 +9,7 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
   onToggleCli: () => void;
   onPickAgent: (agentId: string) => void;
+  onOpenWelcome: () => void;
   onClose: () => void;
 }
 
@@ -19,22 +20,25 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onToggleTheme,
   onToggleCli,
   onPickAgent,
+  onOpenWelcome,
   onClose,
 }) => {
   const [query, setQuery] = useState('');
 
   const items = useMemo(() => {
     const base = [
-      { id: 'nav-workspace', group: '导航', label: '前往 · 人机协作与项目管理', run: () => onNavigate('workspace') },
-      { id: 'nav-agents', group: '导航', label: '前往 · 多运行时与 Agent 中心', run: () => onNavigate('agents') },
-      { id: 'nav-providers', group: '导航', label: '前往 · 套餐与供应商池', run: () => onNavigate('providers') },
-      { id: 'nav-routing', group: '导航', label: '前往 · 智能调度', run: () => onNavigate('routing') },
+      { id: 'nav-welcome', group: '导航', label: '前往 · 产品入口', run: onOpenWelcome },
+      { id: 'nav-quickstart', group: '导航', label: '前往 · 快速上手 / 本地接入指南', run: () => onNavigate('quickstart') },
+      { id: 'nav-gateway', group: '导航', label: '前往 · 协议翻译与网关（协议互转 / 中间件）', run: () => onNavigate('gateway') },
+      { id: 'nav-routing', group: '导航', label: '前往 · 模型路由与故障转移（智能调度）', run: () => onNavigate('routing') },
+      { id: 'nav-masking', group: '导航', label: '前往 · 隐私脱敏', run: () => onNavigate('masking') },
+      { id: 'nav-providers', group: '导航', label: '前往 · 供应商与模型', run: () => onNavigate('providers') },
+      { id: 'nav-agents', group: '导航', label: '前往 · Agent 接入（多运行时）', run: () => onNavigate('agents') },
+      { id: 'nav-workspace', group: '导航', label: '前往 · 人机协作看板（HITL / 项目管理）', run: () => onNavigate('workspace') },
+      { id: 'nav-tenants', group: '导航', label: '前往 · 多租户与 RBAC', run: () => onNavigate('tenants') },
       { id: 'nav-remote', group: '导航', label: '前往 · 零信任远程访问与隧道', run: () => onNavigate('remote') },
-      { id: 'nav-tenants', group: '导航', label: '前往 · 多租户隔离与安全治理', run: () => onNavigate('tenants') },
-      { id: 'nav-masking', group: '导航', label: '前往 · 隐私脱敏引擎', run: () => onNavigate('masking') },
-      { id: 'nav-gateway', group: '导航', label: '前往 · 协议网关与中间件', run: () => onNavigate('gateway') },
-      { id: 'nav-insights', group: '导航', label: '前往 · 用量与额度洞察', run: () => onNavigate('insights') },
-      { id: 'nav-library', group: '导航', label: '前往 · 统一资料库同步', run: () => onNavigate('library') },
+      { id: 'nav-insights', group: '导航', label: '前往 · 洞察与审计（用量）', run: () => onNavigate('insights') },
+      { id: 'nav-library', group: '导航', label: '前往 · 资料库', run: () => onNavigate('library') },
       ...state.profiles.map((p) => ({
         id: `prof-${p.id}`,
         group: '切换方案',
@@ -62,8 +66,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ];
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((it) => it.label.toLowerCase().includes(q) || it.group.includes(q));
-  }, [query, state, onNavigate, onApplyProfile, onPickAgent, onToggleTheme, onToggleCli]);
+    return base.filter(
+      (it) =>
+        it.label.toLowerCase().includes(q) ||
+        it.group.includes(q) ||
+        it.id.toLowerCase().includes(q)
+    );
+  }, [query, state, onNavigate, onApplyProfile, onPickAgent, onOpenWelcome, onToggleTheme, onToggleCli]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

@@ -9,6 +9,7 @@ export type ReasoningEffort = 'off' | 'low' | 'medium' | 'high';
 export type ConfigFormat = 'json' | 'toml' | 'yaml';
 
 export type NavSection =
+  | 'quickstart'
   | 'workspace'
   | 'agents'
   | 'providers'
