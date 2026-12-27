@@ -30,7 +30,61 @@ export interface RequestSecurityContext {
 
 export type AuthCheckResult =
   | { ok: true; ctx: RequestSecurityContext }
-  | { ok: false; status: 401 | 403; errorType: string; message: string };
+  | {
+      ok: false;
+      status: 401 | 403 | 429;
+      errorType: string;
+      message: string;
+      retryAfterSec?: number;
+    };
+
+const rateBuckets = new Map<string, number[]>();
+
+export function checkSlidingWindowRateLimit(
+  bucketKey: string,
+  limitRpm: number,
+  nowMs = Date.now()
+): { allowed: boolean; retryAfterSec: number } {
+  if (!Number.isFinite(limitRpm) || limitRpm <= 0) {
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  const windowStart = nowMs - 60_000;
+  const recent = (rateBuckets.get(bucketKey) ?? []).filter((ts) => ts > windowStart);
+  if (recent.length >= limitRpm) {
+    const oldest = recent[0] ?? nowMs;
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + 60_000 - nowMs) / 1000));
+    rateBuckets.set(bucketKey, recent);
+    return { allowed: false, retryAfterSec };
+  }
+  recent.push(nowMs);
+  rateBuckets.set(bucketKey, recent);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export function resetRateLimiter(): void {
+  rateBuckets.clear();
+}
+
+export function recordAudit(
+  store: PicaLocalStore,
+  params: {
+    tenantId: string;
+    actor: string;
+    actorRole: TenantRole | 'token';
+    action: string;
+    target: string;
+    sourceIp: string;
+    outcome: 'allow' | 'deny';
+    detail: string;
+  }
+): void {
+  const ev: SecurityAuditEvent = {
+    id: `aud-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+    ...params,
+  };
+  store.recordSecurityAudit(ev);
+}
 
 export function hashScopedToken(plainToken: string): string {
   return crypto.createHash('sha256').update(plainToken.trim(), 'utf8').digest('hex');
@@ -336,6 +390,29 @@ export function authenticateAndAuthorize(
         status: 403,
         errorType: 'pica_rbac_denied',
         message: `RBAC 拒绝：角色 ${matched.role} 无权执行 ${opts.requiredPermission}。`,
+      };
+    }
+
+    const rl = checkSlidingWindowRateLimit(
+      `tok:${matched.id}`,
+      cfg.remoteAccess.rateLimitRpm
+    );
+    if (!rl.allowed) {
+      logDenyAudit(store, {
+        tenantId: matched.tenantId,
+        actor: matched.id,
+        actorRole: 'token',
+        action: 'rate_limit:blocked',
+        target,
+        sourceIp,
+        detail: `令牌「${matched.name}」触发每分钟请求限速 (${cfg.remoteAccess.rateLimitRpm} RPM)。`,
+      });
+      return {
+        ok: false,
+        status: 429,
+        errorType: 'pica_rate_limited',
+        message: `请求过于频繁，超过 ${cfg.remoteAccess.rateLimitRpm} RPM 限速，请在 ${rl.retryAfterSec}s 后重试。`,
+        retryAfterSec: rl.retryAfterSec,
       };
     }
 

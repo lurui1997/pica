@@ -93,8 +93,10 @@ pica/
 │   ├── OPERATIONS_AND_API.md       # 零信任运维指南、REST API v2 与 CLI 全量参考
 │   └── pica-overview.html          # 可离线交互的业务流程图与技术架构图总览页
 ├── server/                         # 纯 Node.js 22 零外部依赖服务端与 CLI
-│   ├── security.ts                 # CIDR、反代边界、SHA-256 Scoped Token 与 RBAC 鉴权
-│   ├── index.ts                    # 四协议代理入口 + Control Plane REST API v2 + 静态托管
+│   ├── httpRouter.ts               # 零依赖强类型 MicroRouter（声明式鉴权、4MB 请求体保护、安全响应头与错误边界）
+│   ├── security.ts                 # CIDR、反代边界、SHA-256 Scoped Token、滑动窗口 RPM 限流 (429) 与 RBAC 鉴权
+│   ├── routes/                     # 领域解耦路由模块（gatewayRoutes / workspaceRoutes / agentRoutes / securityRoutes）
+│   ├── index.ts                    # 轻量组合根（路由注册 + 静态托管）
 │   ├── proxy.ts                    # 预算熔断、合规脱敏锁、中间件与 429 首字节前转移
 │   ├── translator.ts               # Anthropic / Responses / Chat / Gemini 双向互转
 │   ├── router.ts                   # 5 策略智能路由与工具轮次锁定
@@ -103,9 +105,10 @@ pica/
 │   ├── agentConfig.ts              # 原子改写本机 CLI 配置与首次自动备份
 │   ├── librarySync.ts              # 统一指令与 MCP 托管块同步 (DO_NOT_TRACK=1)
 │   └── cli.ts                      # 全局 pica CLI 命令入口
-├── src/                            # React 19 + TypeScript + Vanilla CSS 双模控制台
+├── src/                            # React 19 + TypeScript + Vanilla CSS 双模控制台（6-Studio Atelier 体系）
 │   ├── engine/                     # 前后端同构纯引擎（rbac / collaboration / masking / routing / protocol）
-│   ├── components/views/           # 10 大交互视图（Workspace / Agents+RuntimeMesh / Remote / Tenants…）
+│   ├── components/ui/              # 可复用基础原语（Modal / StudioTabs / DiffCodeBlock）
+│   ├── components/views/           # 6 大工作室聚合视图（协作工作台 / 运行时中心 / 模型与网关 / 安全与脱敏 / 远程接入 / 用量洞察）
 │   ├── store/usePicaStore.ts       # 本地网关直连 / 离线演练双模状态管理
 │   └── services/api.ts             # 带租户/项目/角色上下文头的 REST API 客户端
 ├── tests/                          # 单元测试与端到端真实 HTTP 网关集成测试

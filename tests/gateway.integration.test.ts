@@ -608,8 +608,47 @@ async function runIntegrationTests() {
     assert.equal(probeJson.ok, true);
     assert.equal(probeJson.status, 'online');
 
+    // 14. Centralized 400 Invalid JSON error boundary & Sliding-Window RPM Rate Limiter (HTTP 429)
+    const badJsonRes = await fetch(`${pica.baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(badJsonRes.status, 400, 'Malformed JSON on /api/* must return clean 400');
+
+    await fetch(`${pica.baseUrl}/api/remote`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rateLimitRpm: 2 }),
+    });
+    const rlTokRes = await fetch(`${pica.baseUrl}/api/tokens`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Rate Limit Check Token',
+        tenantId: 'tenant-atelier',
+        role: 'developer',
+        scopes: ['gateway:invoke'],
+        dailyBudgetUsd: 10,
+      }),
+    });
+    const rlTok = (await rlTokRes.json()) as { plainToken: string };
+    const r1 = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: { Authorization: `Bearer ${rlTok.plainToken}` },
+    });
+    const r2 = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: { Authorization: `Bearer ${rlTok.plainToken}` },
+    });
+    const r3 = await fetch(`${pica.baseUrl}/v1/models`, {
+      headers: { Authorization: `Bearer ${rlTok.plainToken}` },
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(r3.status, 429, '3rd request above 2 RPM must return HTTP 429');
+    assert.ok(Number(r3.headers.get('retry-after')) >= 1, '429 must include Retry-After header');
+
     console.log(
-      '✓ All Pica v2 local gateway integration tests passed (v1 proxy/failover/unmasking/disk + v2 RBAC/tokens/multi-tenant/CIDR/budget/HITL/runtime probe).'
+      '✓ All Pica v2 local gateway integration tests passed (v1 proxy/failover/unmasking/disk + v2 RBAC/tokens/multi-tenant/CIDR/budget/HITL/probe/rate-limit/error-boundary).'
     );
   } finally {
     await pica.close();

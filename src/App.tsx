@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  Cpu,
+  GitBranch,
+  Layers,
+  ShieldCheck,
+} from 'lucide-react';
 import { CliDrawer } from './components/CliDrawer';
 import { CommandPalette } from './components/CommandPalette';
 import { MenuBarPopover } from './components/MenuBarPopover';
 import { ModelPickerModal } from './components/ModelPickerModal';
-import { Sidebar } from './components/Sidebar';
+import { Sidebar, sectionToStudio, type StudioId } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
+import { StudioTabs } from './components/ui/StudioTabs';
 import { AgentsView } from './components/views/AgentsView';
 import { GatewayView } from './components/views/GatewayView';
 import { InsightsView } from './components/views/InsightsView';
@@ -19,6 +29,15 @@ import { WorkspaceView } from './components/views/WorkspaceView';
 import { usePicaStore } from './store/usePicaStore';
 import type { NavSection } from './types/pica';
 
+const STUDIO_SHORTCUTS: Record<string, StudioId> = {
+  '1': 'workspace',
+  '2': 'agents',
+  '3': 'providers',
+  '4': 'masking',
+  '5': 'remote',
+  '6': 'insights',
+};
+
 export const App: React.FC = () => {
   const store = usePicaStore();
   const { state } = store;
@@ -30,17 +49,29 @@ export const App: React.FC = () => {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  // Global ⌘K / Ctrl+K command palette shortcut
+  // Global ⌘K / Ctrl+K command palette + 1-6 studio shortcuts + Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdOpen((v) => !v);
+        return;
       }
       if (e.key === 'Escape') {
         setCmdOpen(false);
         setPickerAgentId(null);
         setMenuBarOpen(false);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (!isTyping && !e.metaKey && !e.ctrlKey && !e.altKey && STUDIO_SHORTCUTS[e.key]) {
+        setActiveSection(STUDIO_SHORTCUTS[e.key]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -58,6 +89,11 @@ export const App: React.FC = () => {
     ? state.agents.find((a) => a.id === pickerAgentId) ?? null
     : null;
 
+  const activeStudio = sectionToStudio(activeSection);
+  const enabledProviders = state.providers.filter((p) => p.enabled).length;
+  const enabledMiddlewares = state.middlewares.filter((m) => m.enabled).length;
+  const activeMaskRules = state.maskRules.filter((r) => r.enabled).length;
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -67,6 +103,7 @@ export const App: React.FC = () => {
         localGatewayLive={store.localGatewayLive}
         mobileOpen={mobileNavOpen}
         onCloseMobile={() => setMobileNavOpen(false)}
+        onSwitchTenant={store.switchTenant}
         onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
         onToggleCurrency={store.toggleCurrency}
         onResetDemo={store.resetDemoState}
@@ -96,8 +133,6 @@ export const App: React.FC = () => {
           onToggleCli={() => setCliOpen((v) => !v)}
           onOpenCommandPalette={() => setCmdOpen(true)}
           onOpenMobileSidebar={() => setMobileNavOpen(true)}
-          onApplyProfile={store.applyProfile}
-          onSwitchTenant={store.switchTenant}
           onSetActiveRole={store.setActiveRole}
         />
 
@@ -105,7 +140,8 @@ export const App: React.FC = () => {
           className="workspace-content"
           style={{ paddingBottom: cliOpen ? 340 : 64 }}
         >
-          {activeSection === 'workspace' && (
+          {/* Studio 1: Collaboration & Projects */}
+          {activeStudio === 'workspace' && (
             <WorkspaceView
               state={state}
               onSelectProject={store.selectProject}
@@ -119,113 +155,195 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeSection === 'agents' && (
-            <AgentsView
-              state={state}
-              localGatewayLive={store.localGatewayLive}
-              onOpenPicker={(id) => setPickerAgentId(id)}
-              onRestoreNative={store.restoreAgentNative}
-              onSetEffort={store.setAgentEffort}
-              onApplyProfile={store.applyProfile}
-              onSaveProfile={store.saveCurrentAsProfile}
-              onScanAgents={() => {
-                void store.scanLocalAgents();
-              }}
-              onFetchRealDiff={store.fetchRealAgentDiff}
-              onCopyText={handleCopy}
-              onAddRuntime={store.addRuntime}
-              onProbeRuntime={(id) => {
-                void store.probeRuntime(id);
-              }}
-            />
+          {/* Studio 2: Runtime Center (Agents + Multi-Runtime Mesh + Library Sync) */}
+          {activeStudio === 'agents' && (
+            <div className="view-stage">
+              <StudioTabs
+                activeId={activeSection === 'library' ? 'library' : 'agents'}
+                onChange={(id) => setActiveSection(id)}
+                tabs={[
+                  {
+                    id: 'agents',
+                    label: '本机 Agents 与多运行时网格',
+                    icon: <Cpu size={14} />,
+                    badge: `${state.agents.length}+${state.runtimes.filter((r) => r.tenantId === state.activeTenantId).length}`,
+                  },
+                  {
+                    id: 'library',
+                    label: '统一资料库与 MCP 同步',
+                    icon: <BookOpen size={14} />,
+                    badge: state.mcpServers.filter((m) => m.enabled).length,
+                  },
+                ]}
+              />
+
+              {activeSection === 'library' ? (
+                <LibraryView
+                  state={state}
+                  localGatewayLive={store.localGatewayLive}
+                  onToggleTarget={store.toggleLibraryTarget}
+                  onToggleEnabled={store.toggleLibraryEnabled}
+                  onSyncDisk={() => {
+                    void store.syncLibraryNow();
+                  }}
+                  onCopyText={handleCopy}
+                />
+              ) : (
+                <AgentsView
+                  state={state}
+                  localGatewayLive={store.localGatewayLive}
+                  onOpenPicker={(id) => setPickerAgentId(id)}
+                  onRestoreNative={store.restoreAgentNative}
+                  onSetEffort={store.setAgentEffort}
+                  onApplyProfile={store.applyProfile}
+                  onSaveProfile={store.saveCurrentAsProfile}
+                  onScanAgents={() => {
+                    void store.scanLocalAgents();
+                  }}
+                  onFetchRealDiff={store.fetchRealAgentDiff}
+                  onCopyText={handleCopy}
+                  onAddRuntime={store.addRuntime}
+                  onProbeRuntime={(id) => {
+                    void store.probeRuntime(id);
+                  }}
+                />
+              )}
+            </div>
           )}
 
-          {activeSection === 'providers' && (
-            <ProvidersView
-              state={state}
-              localGatewayLive={store.localGatewayLive}
-              onToggleProvider={store.toggleProvider}
-              onSetHealth={store.setProviderHealth}
-              onAddProvider={store.addProvider}
-              onUpdateKey={(id, key) => {
-                void store.updateProviderKey(id, key);
-              }}
-              onTestConnection={(id) => {
-                void store.testProviderConnection(id);
-              }}
-              onNotify={store.notify}
-            />
+          {/* Studio 3: Models & Gateway (Providers + Routing Lab + Protocol Gateway) */}
+          {activeStudio === 'providers' && (
+            <div className="view-stage">
+              <StudioTabs
+                activeId={
+                  activeSection === 'routing'
+                    ? 'routing'
+                    : activeSection === 'gateway'
+                      ? 'gateway'
+                      : 'providers'
+                }
+                onChange={(id) => setActiveSection(id)}
+                tabs={[
+                  {
+                    id: 'providers',
+                    label: '套餐与供应商池',
+                    icon: <Layers size={14} />,
+                    badge: `${enabledProviders}/${state.providers.length}`,
+                  },
+                  {
+                    id: 'routing',
+                    label: '智能路由实验室',
+                    icon: <GitBranch size={14} />,
+                    badge: state.groups.length,
+                  },
+                  {
+                    id: 'gateway',
+                    label: '协议转换与中间件',
+                    icon: <ArrowLeftRight size={14} />,
+                    badge: enabledMiddlewares,
+                  },
+                ]}
+              />
+
+              {activeSection === 'routing' ? (
+                <RoutingView
+                  state={state}
+                  onUpdateStrategy={store.updateGroupStrategy}
+                  onUpdateIntentTarget={store.updateIntentRuleTarget}
+                  onSetProviderHealth={store.setProviderHealth}
+                />
+              ) : activeSection === 'gateway' ? (
+                <GatewayView
+                  state={state}
+                  onToggleMiddleware={store.toggleMiddleware}
+                  onUpdateMiddlewareConfig={store.updateMiddlewareConfig}
+                  onToggleLanShare={store.toggleLanShare}
+                  onCopyText={handleCopy}
+                />
+              ) : (
+                <ProvidersView
+                  state={state}
+                  localGatewayLive={store.localGatewayLive}
+                  onToggleProvider={store.toggleProvider}
+                  onSetHealth={store.setProviderHealth}
+                  onAddProvider={store.addProvider}
+                  onUpdateKey={(id, key) => {
+                    void store.updateProviderKey(id, key);
+                  }}
+                  onTestConnection={(id) => {
+                    void store.testProviderConnection(id);
+                  }}
+                  onNotify={store.notify}
+                />
+              )}
+            </div>
           )}
 
-          {activeSection === 'routing' && (
-            <RoutingView
-              state={state}
-              onUpdateStrategy={store.updateGroupStrategy}
-              onUpdateIntentTarget={store.updateIntentRuleTarget}
-              onSetProviderHealth={store.setProviderHealth}
-            />
+          {/* Studio 4: Security & Governance (Privacy Masking + Multi-Tenant RBAC & Audit) */}
+          {activeStudio === 'masking' && (
+            <div className="view-stage">
+              <StudioTabs
+                activeId={activeSection === 'tenants' ? 'tenants' : 'masking'}
+                onChange={(id) => setActiveSection(id)}
+                tabs={[
+                  {
+                    id: 'masking',
+                    label: '隐私脱敏引擎',
+                    icon: <ShieldCheck size={14} />,
+                    badge: `${activeMaskRules} 规则`,
+                  },
+                  {
+                    id: 'tenants',
+                    label: '多租户、RBAC 与审计日志',
+                    icon: <Building2 size={14} />,
+                    badge: `${state.tenants.length} 租户`,
+                  },
+                ]}
+              />
+
+              {activeSection === 'tenants' ? (
+                <TenantsSecurityView
+                  state={state}
+                  onSwitchTenant={store.switchTenant}
+                  onSetActiveRole={store.setActiveRole}
+                  onCreateTenant={store.createTenant}
+                  onUpdateTenantPolicy={store.updateTenantPolicy}
+                />
+              ) : (
+                <MaskingView
+                  state={state}
+                  onToggleEnabled={store.toggleMaskingEnabled}
+                  onToggleLocalNer={store.toggleLocalNer}
+                  onUpdateRule={store.updateMaskRule}
+                  onAddCustomWord={store.addCustomMaskWord}
+                  onRemoveCustomWord={store.removeCustomMaskWord}
+                  onAddNeverMask={store.addNeverMaskItem}
+                  onRemoveNeverMask={store.removeNeverMaskItem}
+                  onPushAudit={store.pushMaskAudit}
+                  onNotify={store.notify}
+                />
+              )}
+            </div>
           )}
 
-          {activeSection === 'remote' && (
-            <RemoteAccessView
-              state={state}
-              onUpdateRemoteAccess={store.updateRemoteAccess}
-              onIssueToken={store.issueScopedToken}
-              onRevokeToken={store.revokeScopedToken}
-              onCopyText={handleCopy}
-            />
+          {/* Studio 5: Zero-Trust Remote Access & Scoped Tokens */}
+          {activeStudio === 'remote' && (
+            <div className="view-stage">
+              <RemoteAccessView
+                state={state}
+                onUpdateRemoteAccess={store.updateRemoteAccess}
+                onIssueToken={store.issueScopedToken}
+                onRevokeToken={store.revokeScopedToken}
+                onCopyText={handleCopy}
+              />
+            </div>
           )}
 
-          {activeSection === 'tenants' && (
-            <TenantsSecurityView
-              state={state}
-              onSwitchTenant={store.switchTenant}
-              onSetActiveRole={store.setActiveRole}
-              onCreateTenant={store.createTenant}
-              onUpdateTenantPolicy={store.updateTenantPolicy}
-            />
-          )}
-
-          {activeSection === 'masking' && (
-            <MaskingView
-              state={state}
-              onToggleEnabled={store.toggleMaskingEnabled}
-              onToggleLocalNer={store.toggleLocalNer}
-              onUpdateRule={store.updateMaskRule}
-              onAddCustomWord={store.addCustomMaskWord}
-              onRemoveCustomWord={store.removeCustomMaskWord}
-              onAddNeverMask={store.addNeverMaskItem}
-              onRemoveNeverMask={store.removeNeverMaskItem}
-              onPushAudit={store.pushMaskAudit}
-              onNotify={store.notify}
-            />
-          )}
-
-          {activeSection === 'gateway' && (
-            <GatewayView
-              state={state}
-              onToggleMiddleware={store.toggleMiddleware}
-              onUpdateMiddlewareConfig={store.updateMiddlewareConfig}
-              onToggleLanShare={store.toggleLanShare}
-              onCopyText={handleCopy}
-            />
-          )}
-
-          {activeSection === 'insights' && (
-            <InsightsView state={state} onCopyText={handleCopy} />
-          )}
-
-          {activeSection === 'library' && (
-            <LibraryView
-              state={state}
-              localGatewayLive={store.localGatewayLive}
-              onToggleTarget={store.toggleLibraryTarget}
-              onToggleEnabled={store.toggleLibraryEnabled}
-              onSyncDisk={() => {
-                void store.syncLibraryNow();
-              }}
-              onCopyText={handleCopy}
-            />
+          {/* Studio 6: Usage & Cost Insights */}
+          {activeStudio === 'insights' && (
+            <div className="view-stage">
+              <InsightsView state={state} onCopyText={handleCopy} />
+            </div>
           )}
         </main>
       </div>
@@ -258,6 +376,8 @@ export const App: React.FC = () => {
           state={state}
           onNavigate={setActiveSection}
           onApplyProfile={store.applyProfile}
+          onSwitchTenant={store.switchTenant}
+          onSetActiveRole={store.setActiveRole}
           onToggleTheme={() => store.setTheme(state.theme === 'light' ? 'dark' : 'light')}
           onToggleCli={() => setCliOpen((v) => !v)}
           onPickAgent={(id) => setPickerAgentId(id)}

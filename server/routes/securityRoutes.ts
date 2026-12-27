@@ -1,0 +1,469 @@
+import { runPrivacyMasking } from '../../src/engine/masking';
+import type {
+  MaskAction,
+  RemoteAccessConfig,
+  ScopedAccessToken,
+  TenantItem,
+  TenantRole,
+  TenantSecurityPolicy,
+  TokenScope,
+} from '../../src/types/pica';
+import type { MicroRouter } from '../httpRouter';
+import { issueScopedTokenMaterial, recordAudit } from '../security';
+import type { RouteDeps } from './gatewayRoutes';
+
+const VALID_ROLES: TenantRole[] = [
+  'owner',
+  'admin',
+  'maintainer',
+  'developer',
+  'viewer',
+];
+
+export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void {
+  const { store, hydrate } = deps;
+
+  app.get('/api/health', (ctx) => {
+    const state = hydrate();
+    ctx.send(200, {
+      ok: true,
+      mode: 'local-gateway',
+      version: '2.0.0',
+      picaHome: store.picaHome,
+      activeTenantId: state.activeTenantId,
+      activeRole: state.activeRole,
+      protocols: [
+        'openai-chat',
+        'openai-responses',
+        'anthropic-messages',
+        'google-gemini',
+      ],
+      maskingEnabled: state.maskingEnabled,
+      configuredProviders: state.providers
+        .filter((p) => p.kind === 'local' || p.keyCount > 0)
+        .map((p) => p.id),
+    });
+  });
+
+  app.get(
+    '/api/state',
+    (ctx) => {
+      ctx.send(200, hydrate(ctx.sec!.tenantId));
+    },
+    { requiredPermission: 'workspace:read' }
+  );
+
+  app.get(
+    '/api/audit',
+    (ctx) => {
+      const state = hydrate(ctx.sec!.tenantId);
+      const filterTenant = ctx.url.searchParams.get('tenant');
+      const events = state.securityAudit.filter(
+        (ev) => !filterTenant || ev.tenantId === filterTenant
+      );
+      ctx.send(200, { events });
+    },
+    { requiredPermission: 'workspace:read' }
+  );
+
+  app.post(
+    '/api/tenants/switch',
+    async (ctx) => {
+      if (ctx.sec!.token) {
+        ctx.send(403, {
+          error: 'Scoped tokens cannot switch global active tenant or role.',
+        });
+        return;
+      }
+      const body = await ctx.jsonBody();
+      const nextTenantId =
+        typeof body.tenantId === 'string' ? body.tenantId.trim() : undefined;
+      const nextRole =
+        typeof body.role === 'string' ? (body.role.trim() as TenantRole) : undefined;
+      const nextProjectId =
+        typeof body.projectId === 'string' ? body.projectId.trim() : undefined;
+
+      store.updateConfig((cfg) => {
+        if (nextTenantId && cfg.tenants.some((t) => t.id === nextTenantId)) {
+          cfg.activeTenantId = nextTenantId;
+          const tObj = cfg.tenants.find((t) => t.id === nextTenantId);
+          if (tObj?.securityPolicy.enforcePrivacyMasking) {
+            cfg.maskingEnabled = true;
+          }
+          const matchingProj = cfg.projects.find((p) => p.tenantId === nextTenantId);
+          if (matchingProj) cfg.activeProjectId = matchingProj.id;
+        }
+        if (
+          nextProjectId &&
+          cfg.projects.some(
+            (p) => p.id === nextProjectId && p.tenantId === cfg.activeTenantId
+          )
+        ) {
+          cfg.activeProjectId = nextProjectId;
+        }
+        if (nextRole && VALID_ROLES.includes(nextRole)) {
+          cfg.activeRole = nextRole;
+        }
+      });
+      ctx.send(200, hydrate());
+    },
+    { requiredPermission: 'workspace:read' }
+  );
+
+  app.post(
+    '/api/tenants',
+    async (ctx) => {
+      const body = await ctx.jsonBody();
+      const name = String(body.name || '新组织租户').trim();
+      const slug =
+        String(body.slug || name)
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-|-$/g, '') || `tenant-${Date.now().toString(36)}`;
+      const tier = body.tier === 'regulated' ? 'regulated' : 'standard';
+      const id = `tenant-${slug}-${Date.now().toString(36).slice(-4)}`;
+      const monthlyBudgetUsd = Number(body.monthlyBudgetUsd) || 500;
+      const policyRaw = (body.securityPolicy || {}) as Partial<TenantSecurityPolicy>;
+
+      const newTenant: TenantItem = {
+        id,
+        name,
+        slug,
+        description: String(body.description || '隔离的多租户工作空间'),
+        tier,
+        monthlyBudgetUsd,
+        spendMonthUsd: 0,
+        securityPolicy: {
+          enforcePrivacyMasking: policyRaw.enforcePrivacyMasking ?? tier === 'regulated',
+          blockUnmaskedSecrets: policyRaw.blockUnmaskedSecrets ?? true,
+          isolateProviderSecrets: policyRaw.isolateProviderSecrets ?? tier === 'regulated',
+          requireApprovalForHighRisk: policyRaw.requireApprovalForHighRisk ?? true,
+          maxMonthlyBudgetUsd: policyRaw.maxMonthlyBudgetUsd ?? Math.max(monthlyBudgetUsd, 800),
+          allowedCidrs: policyRaw.allowedCidrs ?? ['127.0.0.1/32', '100.64.0.0/10'],
+          sessionTimeoutMin: policyRaw.sessionTimeoutMin ?? 240,
+        },
+        members: [
+          {
+            id: `mem-${Date.now().toString(36)}`,
+            name: ctx.sec!.actor,
+            email: `${slug}@pica.dev`,
+            role: 'owner',
+            title: 'Tenant Creator',
+            lastActive: '刚刚',
+          },
+        ],
+      };
+
+      store.updateConfig((cfg) => {
+        cfg.tenants = [...cfg.tenants, newTenant];
+        cfg.activeTenantId = newTenant.id;
+        if (newTenant.securityPolicy.enforcePrivacyMasking) {
+          cfg.maskingEnabled = true;
+        }
+      });
+      recordAudit(store, {
+        tenantId: newTenant.id,
+        actor: ctx.sec!.actor,
+        actorRole: ctx.sec!.actorRole,
+        action: 'tenant:created',
+        target: newTenant.name,
+        sourceIp: ctx.sec!.sourceIp,
+        outcome: 'allow',
+        detail: `创建租户（级别 ${newTenant.tier}，独立密钥隔离=${newTenant.securityPolicy.isolateProviderSecrets}）`,
+      });
+      ctx.send(200, hydrate());
+    },
+    { requiredPermission: 'security:manage', requiredScope: 'admin' }
+  );
+
+  app.patch(
+    '/api/tenants/:id',
+    async (ctx) => {
+      const tenantId = ctx.params.id;
+      const body = await ctx.jsonBody();
+      let found = false;
+      store.updateConfig((cfg) => {
+        cfg.tenants = cfg.tenants.map((t) => {
+          if (t.id !== tenantId) return t;
+          found = true;
+          const nextPolicy = {
+            ...t.securityPolicy,
+            ...((body.securityPolicy as Partial<TenantSecurityPolicy>) || {}),
+          };
+          if (nextPolicy.enforcePrivacyMasking && cfg.activeTenantId === tenantId) {
+            cfg.maskingEnabled = true;
+          }
+          return {
+            ...t,
+            ...(typeof body.monthlyBudgetUsd === 'number'
+              ? { monthlyBudgetUsd: body.monthlyBudgetUsd }
+              : {}),
+            ...(typeof body.description === 'string'
+              ? { description: body.description }
+              : {}),
+            securityPolicy: nextPolicy,
+          };
+        });
+      });
+      if (!found) return ctx.send(404, { error: `Unknown tenant: ${tenantId}` });
+      recordAudit(store, {
+        tenantId,
+        actor: ctx.sec!.actor,
+        actorRole: ctx.sec!.actorRole,
+        action: 'tenant_policy:updated',
+        target: tenantId,
+        sourceIp: ctx.sec!.sourceIp,
+        outcome: 'allow',
+        detail: '更新租户安全基线策略或月度预算限额。',
+      });
+      ctx.send(200, hydrate());
+    },
+    { requiredPermission: 'security:manage', requiredScope: 'admin' }
+  );
+
+  app.patch(
+    '/api/remote',
+    async (ctx) => {
+      const body = (await ctx.jsonBody()) as Partial<RemoteAccessConfig>;
+      store.updateConfig((cfg) => {
+        cfg.remoteAccess = {
+          ...cfg.remoteAccess,
+          ...body,
+          ...(Array.isArray(body.allowedCidrs)
+            ? { allowedCidrs: body.allowedCidrs.map(String).filter(Boolean) }
+            : {}),
+        };
+        cfg.lanShareEnabled = cfg.remoteAccess.mode !== 'local-only';
+      });
+      const ra = store.getConfig().remoteAccess;
+      recordAudit(store, {
+        tenantId: ctx.sec!.tenantId,
+        actor: ctx.sec!.actor,
+        actorRole: ctx.sec!.actorRole,
+        action: 'remote_access:updated',
+        target: ra.mode,
+        sourceIp: ctx.sec!.sourceIp,
+        outcome: 'allow',
+        detail: `远程暴露模式调整为 ${ra.mode}，CIDR 白名单 ${ra.allowedCidrs.length} 条。`,
+      });
+      ctx.send(200, hydrate());
+    },
+    { requiredPermission: 'remote:manage', requiredScope: 'admin' }
+  );
+
+  app.post(
+    '/api/tokens',
+    async (ctx) => {
+      const body = await ctx.jsonBody();
+      const { plainToken, prefix, tokenHash } = issueScopedTokenMaterial();
+      const id = `tok-${Date.now().toString(36)}`;
+      const targetTenantId =
+        typeof body.tenantId === 'string' && body.tenantId.trim()
+          ? body.tenantId.trim()
+          : ctx.sec!.tenantId;
+      const roleRaw =
+        typeof body.role === 'string' ? (body.role as TenantRole) : 'developer';
+      const scopes =
+        Array.isArray(body.scopes) && body.scopes.length > 0
+          ? (body.scopes as TokenScope[])
+          : (['gateway:invoke', 'projects:read'] as TokenScope[]);
+      const daysValid = Math.max(1, Number(body.daysValid) || 30);
+      const expDate = new Date(Date.now() + daysValid * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+
+      const newToken: ScopedAccessToken = {
+        id,
+        name: String(body.name || 'Scoped Gateway Token').trim(),
+        prefix,
+        tenantId: targetTenantId,
+        projectId:
+          typeof body.projectId === 'string' && body.projectId.trim()
+            ? body.projectId.trim()
+            : undefined,
+        role: roleRaw,
+        scopes,
+        createdBy: ctx.sec!.actor,
+        createdAt: new Date().toISOString().slice(0, 10),
+        expiresAt: expDate,
+        dailyBudgetUsd: Number(body.dailyBudgetUsd) || 15,
+        spendTodayUsd: 0,
+        revoked: false,
+      };
+
+      store.saveScopedTokenHash(newToken.id, tokenHash);
+      store.updateConfig((cfg) => {
+        cfg.scopedTokens = [newToken, ...cfg.scopedTokens];
+      });
+      recordAudit(store, {
+        tenantId: targetTenantId,
+        actor: ctx.sec!.actor,
+        actorRole: ctx.sec!.actorRole,
+        action: 'token:issued',
+        target: `${newToken.name} (${newToken.prefix})`,
+        sourceIp: ctx.sec!.sourceIp,
+        outcome: 'allow',
+        detail: `签发令牌，角色=${newToken.role}，作用域=${newToken.scopes.join(',')}`,
+      });
+
+      ctx.send(200, {
+        ok: true,
+        token: newToken,
+        plainToken,
+        state: hydrate(ctx.sec!.tenantId),
+      });
+    },
+    { requiredPermission: 'remote:manage', requiredScope: 'admin' }
+  );
+
+  app.delete(
+    '/api/tokens/:id',
+    (ctx) => {
+      const tokenId = ctx.params.id;
+      let targetTok: ScopedAccessToken | undefined;
+      store.updateConfig((cfg) => {
+        cfg.scopedTokens = cfg.scopedTokens.map((t) => {
+          if (t.id !== tokenId) return t;
+          targetTok = { ...t, revoked: true };
+          return targetTok;
+        });
+      });
+      if (!targetTok) return ctx.send(404, { error: `Unknown token: ${tokenId}` });
+      recordAudit(store, {
+        tenantId: targetTok.tenantId,
+        actor: ctx.sec!.actor,
+        actorRole: ctx.sec!.actorRole,
+        action: 'token:revoked',
+        target: `${targetTok.name} (${targetTok.prefix})`,
+        sourceIp: ctx.sec!.sourceIp,
+        outcome: 'allow',
+        detail: '立即吊销作用域令牌，后续请求将被返回 HTTP 401。',
+      });
+      ctx.send(200, {
+        ok: true,
+        state: hydrate(ctx.sec!.tenantId),
+      });
+    },
+    { requiredPermission: 'remote:manage', requiredScope: 'admin' }
+  );
+
+  app.patch(
+    '/api/masking',
+    async (ctx) => {
+      const body = await ctx.jsonBody();
+      const targetTenant = store
+        .getConfig()
+        .tenants.find((t) => t.id === ctx.sec!.tenantId);
+
+      if (
+        body.maskingEnabled === false &&
+        targetTenant?.securityPolicy.enforcePrivacyMasking
+      ) {
+        recordAudit(store, {
+          tenantId: ctx.sec!.tenantId,
+          actor: ctx.sec!.actor,
+          actorRole: ctx.sec!.actorRole,
+          action: 'masking_lock:blocked',
+          target: targetTenant.name,
+          sourceIp: ctx.sec!.sourceIp,
+          outcome: 'deny',
+          detail: '合规租户强制启用隐私脱敏基线，拒绝关闭全局脱敏引擎。',
+        });
+        ctx.send(403, {
+          error: 'pica_tenant_policy_locked',
+          message: `租户「${targetTenant.name}」已开启强制隐私脱敏锁定，禁止关闭脱敏开关。`,
+        });
+        return;
+      }
+
+      store.updateConfig((cfg) => {
+        if (typeof body.maskingEnabled === 'boolean') {
+          cfg.maskingEnabled = body.maskingEnabled;
+        }
+        if (typeof body.localNerEnabled === 'boolean') {
+          cfg.localNerEnabled = body.localNerEnabled;
+        }
+        if (Array.isArray(body.customMaskWords)) {
+          cfg.customMaskWords = body.customMaskWords.map(String);
+        }
+        if (Array.isArray(body.neverMaskList)) {
+          cfg.neverMaskList = body.neverMaskList.map(String);
+        }
+        if (body.rulePatch && typeof body.rulePatch === 'object') {
+          const rp = body.rulePatch as {
+            ruleId: string;
+            enabled?: boolean;
+            action?: MaskAction;
+          };
+          cfg.maskRules = cfg.maskRules.map((r) =>
+            r.id === rp.ruleId
+              ? {
+                  ...r,
+                  ...(rp.enabled !== undefined ? { enabled: rp.enabled } : {}),
+                  ...(rp.action !== undefined ? { action: rp.action } : {}),
+                }
+              : r
+          );
+        }
+      });
+      ctx.send(200, hydrate(ctx.sec!.tenantId));
+    },
+    { requiredPermission: 'security:manage' }
+  );
+
+  app.post('/api/masking/test', async (ctx) => {
+    const body = await ctx.jsonBody();
+    const text = String(body.text || '');
+    const cfg = store.getConfig();
+    ctx.send(
+      200,
+      runPrivacyMasking(
+        text,
+        cfg.maskRules,
+        cfg.customMaskWords,
+        cfg.neverMaskList,
+        cfg.maskingEnabled
+      )
+    );
+  });
+
+  app.patch(
+    '/api/settings',
+    async (ctx) => {
+      const body = await ctx.jsonBody();
+      store.updateConfig((cfg) => {
+        if (body.theme === 'light' || body.theme === 'dark') cfg.theme = body.theme;
+        if (body.currency === 'CNY' || body.currency === 'USD')
+          cfg.currency = body.currency;
+        if (typeof body.lanShareEnabled === 'boolean') {
+          cfg.lanShareEnabled = body.lanShareEnabled;
+          cfg.remoteAccess = {
+            ...cfg.remoteAccess,
+            mode: body.lanShareEnabled
+              ? cfg.remoteAccess.mode === 'local-only'
+                ? 'lan-cidr'
+                : cfg.remoteAccess.mode
+              : 'local-only',
+          };
+        }
+        if (
+          typeof body.activeProjectId === 'string' &&
+          cfg.projects.some((p) => p.id === body.activeProjectId)
+        ) {
+          cfg.activeProjectId = body.activeProjectId;
+        }
+      });
+      ctx.send(200, hydrate(ctx.sec!.tenantId));
+    },
+    { requiredPermission: 'workspace:read' }
+  );
+
+  app.post(
+    '/api/reset',
+    (ctx) => {
+      store.resetAll();
+      ctx.send(200, hydrate());
+    },
+    { requiredPermission: 'security:manage' }
+  );
+}

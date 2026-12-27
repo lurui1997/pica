@@ -21,6 +21,7 @@ import type {
   RuntimeKind,
   RuntimeNode,
 } from '../../types/pica';
+import { Modal } from '../ui/Modal';
 
 interface AgentsViewProps {
   state: PicaState;
@@ -299,98 +300,92 @@ export const AgentsView: React.FC<AgentsViewProps> = ({
             })}
           </div>
 
-          {showAddRuntime && (
-            <div className="modal-backdrop" onClick={() => setShowAddRuntime(false)}>
-              <div
-                className="modal-panel"
-                style={{ maxWidth: 480, padding: 20 }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>
-                  注册新运行时节点 ({state.activeTenantId})
-                </h3>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!rtName.trim()) return;
-                    onAddRuntime?.({
-                      name: rtName,
-                      kind: rtKind,
-                      endpoint: rtEndpoint,
-                      protocol:
-                        rtKind === 'acp'
-                          ? 'acp'
-                          : rtKind === 'mcp-host'
-                            ? 'mcp'
-                            : rtKind === 'remote-node'
-                              ? 'ssh-tunnel'
-                              : 'openai-chat',
-                      defaultModel: rtModel,
-                      maxSlots: rtSlots,
-                    });
-                    setRtName('');
-                    setShowAddRuntime(false);
-                  }}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-                >
+          <Modal
+            open={showAddRuntime}
+            title="注册新运行时节点"
+            subtitle={`归属租户：${state.activeTenantId} · 支持 CLI / ACP / Docker / Local / Remote / MCP`}
+            onClose={() => setShowAddRuntime(false)}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!rtName.trim()) return;
+                onAddRuntime?.({
+                  name: rtName,
+                  kind: rtKind,
+                  endpoint: rtEndpoint,
+                  protocol:
+                    rtKind === 'acp'
+                      ? 'acp'
+                      : rtKind === 'mcp-host'
+                        ? 'mcp'
+                        : rtKind === 'remote-node'
+                          ? 'ssh-tunnel'
+                          : 'openai-chat',
+                  defaultModel: rtModel,
+                  maxSlots: rtSlots,
+                });
+                setRtName('');
+                setShowAddRuntime(false);
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 11 }}
+            >
+              <input
+                className="input"
+                placeholder="运行时名称，如：Tokyo Docker Worktree Runner"
+                value={rtName}
+                onChange={(e) => setRtName(e.target.value)}
+                required
+              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  运行时类型
+                  <select
+                    className="select"
+                    value={rtKind}
+                    onChange={(e) => setRtKind(e.target.value as RuntimeKind)}
+                  >
+                    {(Object.keys(RUNTIME_KIND_META) as RuntimeKind[]).map((k) => (
+                      <option key={k} value={k}>
+                        {RUNTIME_KIND_META[k].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  并发槽位上限
                   <input
                     className="input"
-                    placeholder="运行时名称，如：Tokyo Docker Worktree Runner"
-                    value={rtName}
-                    onChange={(e) => setRtName(e.target.value)}
-                    required
+                    type="number"
+                    min={1}
+                    value={rtSlots}
+                    onChange={(e) => setRtSlots(Number(e.target.value))}
                   />
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    <label style={{ fontSize: 12 }}>
-                      运行时类型
-                      <select
-                        className="select"
-                        value={rtKind}
-                        onChange={(e) => setRtKind(e.target.value as RuntimeKind)}
-                      >
-                        {(Object.keys(RUNTIME_KIND_META) as RuntimeKind[]).map((k) => (
-                          <option key={k} value={k}>
-                            {RUNTIME_KIND_META[k].label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label style={{ fontSize: 12 }}>
-                      并发槽位上限
-                      <input
-                        className="input"
-                        type="number"
-                        min={1}
-                        value={rtSlots}
-                        onChange={(e) => setRtSlots(Number(e.target.value))}
-                      />
-                    </label>
-                  </div>
-                  <input
-                    className="input"
-                    placeholder="Endpoint (http://... / acp://... / unix://...)"
-                    value={rtEndpoint}
-                    onChange={(e) => setRtEndpoint(e.target.value)}
-                    required
-                  />
-                  <input
-                    className="input"
-                    placeholder="默认模型 Slug (如 group/coding-intent)"
-                    value={rtModel}
-                    onChange={(e) => setRtModel(e.target.value)}
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                    <button type="button" className="btn" onClick={() => setShowAddRuntime(false)}>
-                      取消
-                    </button>
-                    <button type="submit" className="btn btn-primary">
-                      注册节点
-                    </button>
-                  </div>
-                </form>
+                </label>
               </div>
-            </div>
-          )}
+              <input
+                className="input"
+                placeholder="Endpoint (http://... / acp://... / unix://...)"
+                value={rtEndpoint}
+                onChange={(e) => setRtEndpoint(e.target.value)}
+                required
+              />
+              <input
+                className="input"
+                placeholder="默认模型 Slug (如 group/coding-intent)"
+                value={rtModel}
+                onChange={(e) => setRtModel(e.target.value)}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+                <button type="button" className="btn" onClick={() => setShowAddRuntime(false)}>
+                  取消
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  注册节点
+                </button>
+              </div>
+            </form>
+          </Modal>
         </div>
       )}
 

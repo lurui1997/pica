@@ -4,6 +4,26 @@
 
 ---
 
+## [2.1.0] - 2026-12-27
+
+### 架构匠心重构（零外部依赖服务端模块化）
+- **自研强类型 `MicroRouter` (`server/httpRouter.ts`)**：将原本 1,628 行的单体 `server/index.ts` 拆解为约 150 行清晰组合根 + 4 个领域路由模块（`server/routes/gatewayRoutes.ts`、`workspaceRoutes.ts`、`agentRoutes.ts`、`securityRoutes.ts`）。
+- **声明式鉴权、请求边界与真实滑动窗口限流**：
+  - 统一处理 4 MB 请求体上限保护（`HTTP 413`）、畸形 JSON 结构化报错（`HTTP 400`）、安全响应头（`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`）及顶层 `500` 异常边界。
+  - 在 `server/security.ts` 中实现真实滑动窗口 RPM 限流器，针对 Scoped Token 强制执行 `remoteAccess.rateLimitRpm` 并返回标准 `HTTP 429 pica_rate_limited` + `Retry-After` 响应头。
+
+### 审美与交互重构（Swiss-Japanese Atelier 6-Studio 体验）
+- **6 大工作室信息架构 + 墨线 `StudioTabs`**：将原有 10 个碎片化导航聚合为 6 个静谧清晰的工作室（`协作工作台`、`运行时中心`、`模型与网关`、`安全与脱敏`、`远程接入`、`用量洞察`），支持 `1`–`6` 全局快捷键直达与 `⌘K` 深层子标签跳转。
+- **减负 56px 顶栏与定制悬浮控件**：彻底移除原生 `<select>` 与拥挤按钮，将租户切换升级为侧边栏置顶定制浮层，顶栏精简为上下文面包屑 + RBAC 角色药丸浮层 + 菜单栏 + CLI + `⌘K` 搜索条。
+- **人机协作工作台全面重构 (`WorkspaceView`)**：
+  - 以带内联日/月预算进度条的 **项目丝带（Project Ribbon）** 取代冗余 KPI 墙；
+  - 引入 Linear 风格的 **协作任务账本（Task Ledger）**（默认高密度列表 + 可横向呼吸滚动的看板视图切换）；
+  - 新增右侧 **滑出式任务检视抽屉（Slide-Over Task Inspector）** 承载独立 Git Worktree 路径、状态切换与 Human ↔ AI 对话线程；
+  - 在 **HITL 高风险审批门** 引入语法着色的 `DiffCodeBlock` 与全站统一的的无障碍 `Modal` 原语。
+- **构建优化**：通过 Vite `manualChunks` 拆分 `vendor-react` 与 `vendor-icons`，零体积告警并提升缓存复用率。
+
+---
+
 ## [2.0.0] - 2026-12-15
 
 ### 新增核心能力

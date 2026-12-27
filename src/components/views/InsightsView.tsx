@@ -117,11 +117,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ state, onCopyText })
           <div className="surface-card-header">
             <div>
               <h2 className="surface-card-title">近 7 日 Token 与缓存读写趋势</h2>
-              <div className="surface-card-sub">深青色为缓存命中读取，炭墨色为新增输入与输出</div>
+              <div className="surface-card-sub">深青色为缓存命中读取，浅灰底柱为总输入与输出规模</div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <span className="tag tag-accent">缓存读取</span>
-              <span className="tag">新增 Token</span>
+              <span className="tag">总输入/输出</span>
             </div>
           </div>
           <div className="surface-card-body">

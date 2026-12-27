@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeftRight,
-  BookOpen,
   Building2,
+  Check,
+  ChevronsUpDown,
   Cpu,
-  GitBranch,
   Globe,
   KanbanSquare,
   Layers,
+  Lock,
   Moon,
   RotateCcw,
   ShieldCheck,
@@ -17,6 +17,21 @@ import {
 import type { NavSection, PicaState } from '../types/pica';
 import { PicaLogo } from './PicaLogo';
 
+export type StudioId =
+  | 'workspace'
+  | 'agents'
+  | 'providers'
+  | 'masking'
+  | 'remote'
+  | 'insights';
+
+export function sectionToStudio(section: NavSection): StudioId {
+  if (section === 'library') return 'agents';
+  if (section === 'routing' || section === 'gateway') return 'providers';
+  if (section === 'tenants') return 'masking';
+  return section;
+}
+
 interface SidebarProps {
   active: NavSection;
   onSelect: (section: NavSection) => void;
@@ -24,6 +39,7 @@ interface SidebarProps {
   localGatewayLive: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onSwitchTenant: (tenantId: string) => void;
   onToggleTheme: () => void;
   onToggleCurrency: () => void;
   onResetDemo: () => void;
@@ -38,88 +54,101 @@ export const Sidebar: React.FC<SidebarProps> = ({
   localGatewayLive,
   mobileOpen,
   onCloseMobile,
+  onSwitchTenant,
   onToggleTheme,
   onToggleCurrency,
   onResetDemo,
   onConnectGateway,
   onRefreshGateway,
 }) => {
-  const activeProviders = state.providers.filter((p) => p.enabled).length;
-  const activeMasks = state.maskRules.filter((r) => r.enabled).length;
+  const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tenantMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setTenantMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [tenantMenuOpen]);
+
+  const activeStudio = sectionToStudio(active);
+  const activeTenant =
+    state.tenants.find((t) => t.id === state.activeTenantId) ?? state.tenants[0];
   const pendingHitl = state.approvals.filter(
     (a) => a.tenantId === state.activeTenantId && a.status === 'pending'
   ).length;
   const tenantRuntimes = state.runtimes.filter(
     (r) => r.tenantId === state.activeTenantId
   ).length;
+  const activeProviders = state.providers.filter((p) => p.enabled).length;
   const activeTokens = state.scopedTokens.filter(
     (t) => t.tenantId === state.activeTenantId && !t.revoked
   ).length;
 
-  const collabItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
+  const primaryStudios: {
+    id: StudioId;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string;
+    keyHint: string;
+  }[] = [
     {
       id: 'workspace',
-      label: '人机协作与项目',
+      label: '协作工作台',
       icon: <KanbanSquare size={15} />,
       badge: pendingHitl > 0 ? `${pendingHitl} 待审` : undefined,
+      keyHint: '1',
     },
-  ];
-
-  const coreItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
     {
       id: 'agents',
-      label: '多运行时与 Agent',
+      label: '运行时中心',
       icon: <Cpu size={15} />,
-      badge: `${state.agents.length}+${tenantRuntimes}`,
+      badge: `${state.agents.length + tenantRuntimes}`,
+      keyHint: '2',
     },
     {
       id: 'providers',
-      label: '套餐与供应商池',
+      label: '模型与网关',
       icon: <Layers size={15} />,
       badge: `${activeProviders}/${state.providers.length}`,
-    },
-    {
-      id: 'routing',
-      label: '智能路由实验室',
-      icon: <GitBranch size={15} />,
-      badge: String(state.groups.length),
-    },
-    {
-      id: 'gateway',
-      label: '协议网关与中间件',
-      icon: <ArrowLeftRight size={15} />,
-      badge: `${state.middlewares.filter((m) => m.enabled).length}`,
+      keyHint: '3',
     },
   ];
 
-  const infraItems: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[] = [
-    {
-      id: 'remote',
-      label: '远程访问与隧道',
-      icon: <Globe size={15} />,
-      badge: `${activeTokens} 令牌`,
-    },
-    {
-      id: 'tenants',
-      label: '多租户与安全治理',
-      icon: <Building2 size={15} />,
-      badge: state.activeRole,
-    },
+  const governStudios: {
+    id: StudioId;
+    label: string;
+    icon: React.ReactNode;
+    badge?: string;
+    keyHint: string;
+  }[] = [
     {
       id: 'masking',
-      label: '隐私脱敏引擎',
+      label: '安全与脱敏',
       icon: <ShieldCheck size={15} />,
-      badge: state.maskingEnabled ? `${activeMasks} 规则` : '已关',
+      badge: activeTenant?.securityPolicy.enforcePrivacyMasking
+        ? '已锁'
+        : state.maskingEnabled
+          ? '开启'
+          : '已关',
+      keyHint: '4',
+    },
+    {
+      id: 'remote',
+      label: '远程接入',
+      icon: <Globe size={15} />,
+      badge: `${activeTokens} 令牌`,
+      keyHint: '5',
     },
     {
       id: 'insights',
-      label: '用量与额度洞察',
+      label: '用量洞察',
       icon: <Activity size={15} />,
-    },
-    {
-      id: 'library',
-      label: '统一资料库同步',
-      icon: <BookOpen size={15} />,
+      keyHint: '6',
     },
   ];
 
@@ -128,16 +157,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
     onCloseMobile();
   };
 
-  const renderGroup = (
-    items: { id: NavSection; label: string; icon: React.ReactNode; badge?: string }[]
-  ) => (
+  const renderGroup = (items: typeof primaryStudios) => (
     <nav className="nav-list">
       {items.map((item) => (
         <button
           key={item.id}
           id={`nav-${item.id}`}
-          className={`nav-item ${active === item.id ? 'active' : ''}`}
+          className={`nav-item ${activeStudio === item.id ? 'active' : ''}`}
           onClick={() => handleNav(item.id)}
+          title={`${item.label} (快捷键 ${item.keyHint})`}
         >
           <span className="nav-item-left">
             {item.icon}
@@ -151,9 +179,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="主导航">
-      <div className="sidebar-nav-scroll">
-        <div className="brand-row">
-          <PicaLogo size={32} />
+      <div>
+        <div className="brand-row" style={{ paddingBottom: 14 }}>
+          <PicaLogo size={31} />
           <div className="brand-name">
             <span className="brand-title">
               灵鹊 <span className="brand-title-en">Pica</span>
@@ -162,14 +190,117 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        <div className="nav-group-label">协作与项目</div>
-        {renderGroup(collabItems)}
+        {/* Bespoke Tenant Context Switcher (pinned above scroll area so popover never clips) */}
+        <div className="tenant-switcher-wrap" ref={menuRef}>
+          <button
+            id="sidebar-tenant-switcher"
+            className="tenant-switcher-btn"
+            onClick={() => setTenantMenuOpen((v) => !v)}
+            aria-expanded={tenantMenuOpen}
+            aria-haspopup="listbox"
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <Building2
+                size={15}
+                color={
+                  activeTenant?.tier === 'regulated' ? 'var(--ochre)' : 'var(--accent)'
+                }
+                style={{ flexShrink: 0 }}
+              />
+              <div className="tenant-switcher-meta">
+                <span className="tenant-switcher-name">
+                  {activeTenant?.name.split('·')[0].trim() ?? '默认租户'}
+                </span>
+                <span className="tenant-switcher-tier">
+                  {activeTenant?.tier === 'regulated' ? (
+                    <>
+                      <Lock size={10} /> 合规锁域 · {activeTenant.slug}
+                    </>
+                  ) : (
+                    <>研发域 · {activeTenant?.slug}</>
+                  )}
+                </span>
+              </div>
+            </div>
+            <ChevronsUpDown size={14} color="var(--ink-muted)" style={{ flexShrink: 0 }} />
+          </button>
 
-        <div className="nav-group-label">运行时与调度</div>
-        {renderGroup(coreItems)}
+          {tenantMenuOpen && (
+            <div className="tactile-menu" role="listbox" aria-label="切换组织租户">
+              <div
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  color: 'var(--ink-muted)',
+                  padding: '4px 8px 6px',
+                  letterSpacing: '0.04em',
+                }}
+              >
+                切换隔离租户域
+              </div>
+              {state.tenants.map((t) => {
+                const selected = t.id === state.activeTenantId;
+                return (
+                  <button
+                    key={t.id}
+                    id={`tenant-option-${t.id}`}
+                    className={`tactile-menu-item ${selected ? 'active' : ''}`}
+                    onClick={() => {
+                      onSwitchTenant(t.id);
+                      setTenantMenuOpen(false);
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                        {t.name.split('·')[0].trim()}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                        {t.tier === 'regulated' ? '强制脱敏锁 + 独立密钥' : '灵活研发共享池'} ·{' '}
+                        {t.slug}
+                      </div>
+                    </div>
+                    {selected && (
+                      <Check
+                        size={14}
+                        color="var(--accent)"
+                        style={{ marginTop: 2, flexShrink: 0 }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+              <div
+                style={{
+                  borderTop: '1px solid var(--border-subtle)',
+                  marginTop: 4,
+                  paddingTop: 4,
+                }}
+              >
+                <button
+                  className="tactile-menu-item"
+                  onClick={() => {
+                    setTenantMenuOpen(false);
+                    handleNav('tenants');
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 500 }}>
+                    管理多租户、RBAC 与审计 →
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
 
-        <div className="nav-group-label">远程、安全与治理</div>
-        {renderGroup(infraItems)}
+      <div className="sidebar-nav-scroll">
+        <div className="nav-group-label" style={{ paddingTop: 6 }}>
+          协同与执行
+        </div>
+        {renderGroup(primaryStudios)}
+
+        <div className="nav-group-label">安全与可观测</div>
+        {renderGroup(governStudios)}
       </div>
 
       <div className="sidebar-footer">

@@ -19,6 +19,7 @@ import type {
   TenantRole,
   TenantSecurityPolicy,
 } from '../../types/pica';
+import { Modal } from '../ui/Modal';
 
 interface TenantsSecurityViewProps {
   state: PicaState;
@@ -118,6 +119,8 @@ export const TenantsSecurityView: React.FC<TenantsSecurityViewProps> = ({
               id={`tenant-card-${t.id}`}
               className="surface-card"
               style={{
+                display: 'flex',
+                flexDirection: 'column',
                 borderColor: isActive ? 'var(--accent)' : undefined,
                 boxShadow: isActive ? '0 0 0 1px var(--accent-soft), var(--shadow-sm)' : undefined,
               }}
@@ -150,10 +153,15 @@ export const TenantsSecurityView: React.FC<TenantsSecurityViewProps> = ({
                 </div>
               </div>
 
-              <div className="surface-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>{t.description}</div>
+              <div
+                className="surface-card-body"
+                style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}
+              >
+                <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', flex: 1 }}>
+                  {t.description}
+                </div>
 
-                <div>
+                <div style={{ marginTop: 'auto' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
                     <span>月度消耗配额</span>
                     <span className="tabular">
@@ -411,69 +419,65 @@ export const TenantsSecurityView: React.FC<TenantsSecurityViewProps> = ({
         </div>
       </div>
 
-      {/* Create Tenant Modal */}
-      {showNewTenant && (
-        <div className="modal-backdrop" onClick={() => setShowNewTenant(false)}>
-          <div
-            className="modal-panel"
-            style={{ maxWidth: 460, padding: 20 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>新建多租户安全域</h3>
-            <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <Modal
+        open={showNewTenant}
+        title="新建多租户安全域"
+        subtitle="支持标准研发域与强合规隔离域（自动锁脱敏与密钥命名空间）"
+        maxWidth={460}
+        onClose={() => setShowNewTenant(false)}
+      >
+        <form onSubmit={handleCreateTenant} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+          <input
+            className="input"
+            placeholder="租户名称（如：研发安全沙盒域 · SecLab）"
+            value={tName}
+            onChange={(e) => setTName(e.target.value)}
+            required
+          />
+          <input
+            className="input"
+            placeholder="Slug 标识（如 seclab）"
+            value={tSlug}
+            onChange={(e) => setTSlug(e.target.value)}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              安全级别
+              <select
+                className="select"
+                value={tTier}
+                onChange={(e) => setTTier(e.target.value as 'standard' | 'regulated')}
+              >
+                <option value="regulated">Regulated (强制锁脱敏 + 密钥隔离)</option>
+                <option value="standard">Standard (灵活研发域)</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              月度预算限额 (USD)
               <input
                 className="input"
-                placeholder="租户名称（如：研发安全沙盒域 · SecLab）"
-                value={tName}
-                onChange={(e) => setTName(e.target.value)}
-                required
+                type="number"
+                min={50}
+                value={tBudget}
+                onChange={(e) => setTBudget(Number(e.target.value))}
               />
-              <input
-                className="input"
-                placeholder="Slug 标识（如 seclab）"
-                value={tSlug}
-                onChange={(e) => setTSlug(e.target.value)}
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 12 }}>
-                  安全级别
-                  <select
-                    className="select"
-                    value={tTier}
-                    onChange={(e) => setTTier(e.target.value as 'standard' | 'regulated')}
-                  >
-                    <option value="regulated">Regulated (强制锁脱敏 + 密钥隔离)</option>
-                    <option value="standard">Standard (灵活研发域)</option>
-                  </select>
-                </label>
-                <label style={{ fontSize: 12 }}>
-                  月度预算限额 (USD)
-                  <input
-                    className="input"
-                    type="number"
-                    min={50}
-                    value={tBudget}
-                    onChange={(e) => setTBudget(Number(e.target.value))}
-                  />
-                </label>
-              </div>
-              {!canManageSec && (
-                <div style={{ fontSize: 12, color: 'var(--ochre)' }}>
-                  仅 Owner 具备 security:manage 权限创建租户。
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-                <button type="button" className="btn" onClick={() => setShowNewTenant(false)}>
-                  取消
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  创建租户
-                </button>
-              </div>
-            </form>
+            </label>
           </div>
-        </div>
-      )}
+          {!canManageSec && (
+            <div style={{ fontSize: 12, color: 'var(--ochre)' }}>
+              仅 Owner 具备 security:manage 权限创建租户。
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn" onClick={() => setShowNewTenant(false)}>
+              取消
+            </button>
+            <button type="submit" className="btn btn-primary">
+              创建租户
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

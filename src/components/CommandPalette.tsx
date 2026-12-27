@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
-import type { NavSection, PicaState } from '../types/pica';
+import type { NavSection, PicaState, TenantRole } from '../types/pica';
 
 interface CommandPaletteProps {
   state: PicaState;
   onNavigate: (section: NavSection) => void;
   onApplyProfile: (profileId: string) => void;
+  onSwitchTenant: (tenantId: string) => void;
+  onSetActiveRole: (role: TenantRole) => void;
   onToggleTheme: () => void;
   onToggleCli: () => void;
   onPickAgent: (agentId: string) => void;
@@ -16,6 +18,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   state,
   onNavigate,
   onApplyProfile,
+  onSwitchTenant,
+  onSetActiveRole,
   onToggleTheme,
   onToggleCli,
   onPickAgent,
@@ -25,16 +29,28 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const items = useMemo(() => {
     const base = [
-      { id: 'nav-workspace', group: '导航', label: '前往 · 人机协作与项目管理', run: () => onNavigate('workspace') },
-      { id: 'nav-agents', group: '导航', label: '前往 · 多运行时与 Agent 中心', run: () => onNavigate('agents') },
-      { id: 'nav-providers', group: '导航', label: '前往 · 套餐与供应商池', run: () => onNavigate('providers') },
-      { id: 'nav-routing', group: '导航', label: '前往 · 智能路由实验室', run: () => onNavigate('routing') },
-      { id: 'nav-remote', group: '导航', label: '前往 · 零信任远程访问与隧道', run: () => onNavigate('remote') },
-      { id: 'nav-tenants', group: '导航', label: '前往 · 多租户隔离与安全治理', run: () => onNavigate('tenants') },
-      { id: 'nav-masking', group: '导航', label: '前往 · 隐私脱敏引擎', run: () => onNavigate('masking') },
-      { id: 'nav-gateway', group: '导航', label: '前往 · 协议网关与中间件', run: () => onNavigate('gateway') },
-      { id: 'nav-insights', group: '导航', label: '前往 · 用量与额度洞察', run: () => onNavigate('insights') },
-      { id: 'nav-library', group: '导航', label: '前往 · 统一资料库同步', run: () => onNavigate('library') },
+      { id: 'nav-workspace', group: '工作台', label: '前往 · 协作工作台（项目看板与 HITL 审批）', run: () => onNavigate('workspace') },
+      { id: 'nav-agents', group: '工作台', label: '前往 · 运行时中心（本机 Coding Agents 与多运行时网格）', run: () => onNavigate('agents') },
+      { id: 'nav-library', group: '工作台', label: '前往 · 运行时中心 / 统一资料库与 MCP 同步', run: () => onNavigate('library') },
+      { id: 'nav-providers', group: '工作台', label: '前往 · 模型与网关 / 套餐与供应商池', run: () => onNavigate('providers') },
+      { id: 'nav-routing', group: '工作台', label: '前往 · 模型与网关 / 智能路由实验室', run: () => onNavigate('routing') },
+      { id: 'nav-gateway', group: '工作台', label: '前往 · 模型与网关 / 协议转换与中间件', run: () => onNavigate('gateway') },
+      { id: 'nav-masking', group: '工作台', label: '前往 · 安全与脱敏 / 隐私脱敏引擎', run: () => onNavigate('masking') },
+      { id: 'nav-tenants', group: '工作台', label: '前往 · 安全与脱敏 / 多租户、RBAC 与审计日志', run: () => onNavigate('tenants') },
+      { id: 'nav-remote', group: '工作台', label: '前往 · 远程接入（隧道、CIDR 与 Scoped Token）', run: () => onNavigate('remote') },
+      { id: 'nav-insights', group: '工作台', label: '前往 · 用量洞察（Token、缓存与费用核算）', run: () => onNavigate('insights') },
+      ...state.tenants.map((t) => ({
+        id: `tenant-${t.id}`,
+        group: '切换租户',
+        label: `切换至租户「${t.name}」(${t.tier})`,
+        run: () => onSwitchTenant(t.id),
+      })),
+      ...(['owner', 'admin', 'maintainer', 'developer', 'viewer'] as TenantRole[]).map((r) => ({
+        id: `role-${r}`,
+        group: 'RBAC 角色',
+        label: `切换 RBAC 视角为 ${r.toUpperCase()}`,
+        run: () => onSetActiveRole(r),
+      })),
       ...state.profiles.map((p) => ({
         id: `prof-${p.id}`,
         group: '切换方案',
@@ -43,7 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       })),
       ...state.agents.map((a) => ({
         id: `agent-${a.id}`,
-        group: '切换 Agent 模型',
+        group: '更换模型',
         label: `为 ${a.name} 更换模型（当前 ${a.currentModel}）`,
         run: () => onPickAgent(a.id),
       })),
@@ -62,12 +78,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ];
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((it) => it.label.toLowerCase().includes(q) || it.group.includes(q));
-  }, [query, state, onNavigate, onApplyProfile, onPickAgent, onToggleTheme, onToggleCli]);
+    return base.filter((it) => it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q));
+  }, [
+    query,
+    state,
+    onNavigate,
+    onApplyProfile,
+    onSwitchTenant,
+    onSetActiveRole,
+    onPickAgent,
+    onToggleTheme,
+    onToggleCli,
+  ]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="命令面板">
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="命令面板">
         <div
           style={{
             display: 'flex',
@@ -81,7 +107,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <input
             autoFocus
             style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: 14 }}
-            placeholder="输入命令、页面、方案或 Agent 名称…"
+            placeholder="输入工作台、租户、RBAC 角色、方案或 Agent 名称…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -92,7 +118,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               if (e.key === 'Escape') onClose();
             }}
           />
-          <button className="btn btn-icon btn-ghost" onClick={onClose}>
+          <button className="btn btn-icon btn-ghost" onClick={onClose} aria-label="关闭命令面板">
             <X size={15} />
           </button>
         </div>

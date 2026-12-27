@@ -20,6 +20,7 @@ import type {
   TenantRole,
   TokenScope,
 } from '../../types/pica';
+import { Modal } from '../ui/Modal';
 
 interface RemoteAccessViewProps {
   state: PicaState;
@@ -430,123 +431,115 @@ export const RemoteAccessView: React.FC<RemoteAccessViewProps> = ({
         </div>
       </div>
 
-      {/* Issue Token Modal */}
-      {showIssueModal && (
-        <div className="modal-backdrop" onClick={() => setShowIssueModal(false)}>
-          <div
-            className="modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="签发零信任 Scoped Token"
-            style={{ maxWidth: 480, padding: 20 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: '0 0 12px', fontSize: 16 }}>签发零信任 Scoped Token</h3>
-            <form onSubmit={handleIssueSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-              <input
-                id="input-token-name"
-                className="input"
-                placeholder="令牌用途名称（如：MacBook Pro 远程 Claude Code）"
-                value={tokName}
-                onChange={(e) => setTokName(e.target.value)}
-                required
-              />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 12 }}>
-                  绑定租户
-                  <select
-                    className="select"
-                    value={tokTenantId}
-                    onChange={(e) => setTokTenantId(e.target.value)}
-                  >
-                    {state.tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.slug}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: 12 }}>
-                  RBAC 角色权限
-                  <select
-                    className="select"
-                    value={tokRole}
-                    onChange={(e) => setTokRole(e.target.value as TenantRole)}
-                  >
-                    <option value="developer">developer</option>
-                    <option value="maintainer">maintainer</option>
-                    <option value="admin">admin</option>
-                    <option value="viewer">viewer</option>
-                  </select>
-                </label>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 12 }}>
-                  限定项目（可选）
-                  <select
-                    className="select"
-                    value={tokProjectId}
-                    onChange={(e) => setTokProjectId(e.target.value)}
-                  >
-                    <option value="">租户内全部项目</option>
-                    {state.projects
-                      .filter((p) => p.tenantId === tokTenantId)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: 12 }}>
-                  日消费预算上限 (USD)
-                  <input
-                    className="input"
-                    type="number"
-                    min={1}
-                    value={tokBudget}
-                    onChange={(e) => setTokBudget(Number(e.target.value))}
-                  />
-                </label>
-              </div>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-                  允许作用域 (Scopes)
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {ALL_SCOPES.map((sc) => {
-                    const checked = tokScopes.includes(sc.id);
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        className={`btn btn-sm ${checked ? 'btn-accent' : ''}`}
-                        onClick={() => toggleScope(sc.id)}
-                      >
-                        {sc.label} ({sc.id})
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {!canManageRemote && (
-                <div style={{ fontSize: 12, color: 'var(--ochre)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <ShieldAlert size={13} />
-                  <span>当前角色 ({state.activeRole}) 缺少 remote:manage，提交将被权限拦阻。</span>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-                <button type="button" className="btn" onClick={() => setShowIssueModal(false)}>
-                  取消
-                </button>
-                <button id="btn-submit-issue-token" type="submit" className="btn btn-primary">
-                  生成一次性 Token
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={showIssueModal}
+        title="签发零信任 Scoped Token"
+        subtitle="明文仅在签发响应返回一次，服务端仅存 SHA-256 哈希"
+        onClose={() => setShowIssueModal(false)}
+      >
+        <form onSubmit={handleIssueSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+          <input
+            id="input-token-name"
+            className="input"
+            placeholder="令牌用途名称（如：MacBook Pro 远程 Claude Code）"
+            value={tokName}
+            onChange={(e) => setTokName(e.target.value)}
+            required
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              绑定租户
+              <select
+                className="select"
+                value={tokTenantId}
+                onChange={(e) => setTokTenantId(e.target.value)}
+              >
+                {state.tenants.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.slug}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              RBAC 角色权限
+              <select
+                className="select"
+                value={tokRole}
+                onChange={(e) => setTokRole(e.target.value as TenantRole)}
+              >
+                <option value="developer">developer</option>
+                <option value="maintainer">maintainer</option>
+                <option value="admin">admin</option>
+                <option value="viewer">viewer</option>
+              </select>
+            </label>
           </div>
-        </div>
-      )}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              限定项目（可选）
+              <select
+                className="select"
+                value={tokProjectId}
+                onChange={(e) => setTokProjectId(e.target.value)}
+              >
+                <option value="">租户内全部项目</option>
+                {state.projects
+                  .filter((p) => p.tenantId === tokTenantId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              日消费预算上限 (USD)
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={tokBudget}
+                onChange={(e) => setTokBudget(Number(e.target.value))}
+              />
+            </label>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+              允许作用域 (Scopes)
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {ALL_SCOPES.map((sc) => {
+                const checked = tokScopes.includes(sc.id);
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    className={`btn btn-sm ${checked ? 'btn-accent' : ''}`}
+                    onClick={() => toggleScope(sc.id)}
+                  >
+                    {sc.label} ({sc.id})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {!canManageRemote && (
+            <div style={{ fontSize: 12, color: 'var(--ochre)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <ShieldAlert size={13} />
+              <span>当前角色 ({state.activeRole}) 缺少 remote:manage，提交将被权限拦阻。</span>
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+            <button type="button" className="btn" onClick={() => setShowIssueModal(false)}>
+              取消
+            </button>
+            <button id="btn-submit-issue-token" type="submit" className="btn btn-primary">
+              生成一次性 Token
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
