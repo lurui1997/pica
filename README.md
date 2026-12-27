@@ -216,6 +216,10 @@ npm run build
 
 `tests/gateway.integration.test.ts` 覆盖协议互转、429 转移、磁盘改写、RBAC、令牌吊销、租户隔离，以及跨站 Origin、`text/plain` 简单请求和伪造 Host 被拒绝。
 
+## 参与贡献
+
+见 [CONTRIBUTING.md](./CONTRIBUTING.md)。安全问题请按 [SECURITY.md](./SECURITY.md) 私下报告，不要发到公开 Issue。
+
 ## 致谢
 
 灵感来自 [yetone/magpie](https://github.com/yetone/magpie)、[BloopAI/vibe-kanban](https://github.com/BloopAI/vibe-kanban)、[OpenHands](https://github.com/OpenHands/openhands)、[ACP](https://github.com/agentclientprotocol/agent-client-protocol)、[LiteLLM](https://github.com/BerriAI/litellm) 与 [Bifrost](https://github.com/maximhq/bifrost)。本仓库是独立实现，MIT 许可。
