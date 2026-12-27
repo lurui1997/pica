@@ -202,6 +202,10 @@ npm run build
 
 `tests/gateway.integration.test.ts` covers protocol translation, 429 failover, on-disk rewrites, RBAC, token revocation, tenant isolation, and rejection of cross-site Origins, `text/plain` simple requests, and spoofed Host headers.
 
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Report security issues privately as described in [SECURITY.md](./SECURITY.md).
+
 ## Acknowledgements
 
 Inspired by [yetone/magpie](https://github.com/yetone/magpie), [BloopAI/vibe-kanban](https://github.com/BloopAI/vibe-kanban), [OpenHands](https://github.com/OpenHands/openhands), [ACP](https://github.com/agentclientprotocol/agent-client-protocol), [LiteLLM](https://github.com/BerriAI/litellm), and [Bifrost](https://github.com/maximhq/bifrost). This repository is an independent implementation, MIT licensed.
