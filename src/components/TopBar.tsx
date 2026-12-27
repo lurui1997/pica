@@ -11,6 +11,7 @@ import { ROLE_META } from '../engine/rbac';
 import type { NavSection, PicaState, TenantRole } from '../types/pica';
 
 const STUDIO_META: Record<NavSection, { studio: string; context: string }> = {
+  quickstart: { studio: '快速接入', context: '3 步接入本机网关与 Coding Agents' },
   workspace: { studio: '协作工作台', context: '项目、任务与 HITL 审批门' },
   agents: { studio: '运行时中心', context: '本机 Coding Agents · 多运行时网格' },
   library: { studio: '运行时中心', context: '统一资料库与 MCP 同步' },
@@ -169,7 +170,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                         {ROLE_META[r].desc}
                       </div>
                     </div>
-                    {selected && <Check size={14} color="var(--accent)" style={{ marginTop: 2 }} />}
+                    {selected && (
+                      <Check
+                        size={14}
+                        color="var(--accent)"
+                        style={{ marginTop: 2, flexShrink: 0 }}
+                      />
+                    )}
                   </button>
                 );
               })}

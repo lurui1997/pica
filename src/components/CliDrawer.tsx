@@ -28,7 +28,7 @@ export const CliDrawer: React.FC<CliDrawerProps> = ({
 }) => {
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>([
-    '灵鹊 Pica Terminal v1.0.0 — 输入 "pica help" 查看全部指令，所有命令与界面状态实时同步。',
+    '灵鹊 Pica Terminal v2.0.0 — 输入 "pica help" 查看全部指令，所有命令与界面状态实时同步。',
     '',
   ]);
   const outputRef = useRef<HTMLDivElement>(null);

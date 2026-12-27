@@ -4,6 +4,7 @@ import {
   Building2,
   Check,
   ChevronsUpDown,
+  Compass,
   Cpu,
   Globe,
   KanbanSquare,
@@ -18,6 +19,7 @@ import type { NavSection, PicaState } from '../types/pica';
 import { PicaLogo } from './PicaLogo';
 
 export type StudioId =
+  | 'quickstart'
   | 'workspace'
   | 'agents'
   | 'providers'
@@ -35,8 +37,10 @@ export function sectionToStudio(section: NavSection): StudioId {
 interface SidebarProps {
   active: NavSection;
   onSelect: (section: NavSection) => void;
+  onOpenWelcome: () => void;
   state: PicaState;
   localGatewayLive: boolean;
+  offerDirectConnect: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSwitchTenant: (tenantId: string) => void;
@@ -50,8 +54,10 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   active,
   onSelect,
+  onOpenWelcome,
   state,
   localGatewayLive,
+  offerDirectConnect,
   mobileOpen,
   onCloseMobile,
   onSwitchTenant,
@@ -180,7 +186,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="主导航">
       <div>
-        <div className="brand-row" style={{ paddingBottom: 14 }}>
+        <button
+          type="button"
+          className="brand-row"
+          style={{
+            paddingBottom: 14,
+            width: '100%',
+            textAlign: 'left',
+            cursor: 'pointer',
+          }}
+          onClick={() => {
+            onOpenWelcome();
+            onCloseMobile();
+          }}
+          title="返回灵鹊 Pica 产品入口"
+        >
           <PicaLogo size={31} />
           <div className="brand-name">
             <span className="brand-title">
@@ -188,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
             <span className="brand-sub">人机协作 · 多运行时网关</span>
           </div>
-        </div>
+        </button>
 
         {/* Bespoke Tenant Context Switcher (pinned above scroll area so popover never clips) */}
         <div className="tenant-switcher-wrap" ref={menuRef}>
@@ -301,25 +321,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="nav-group-label">安全与可观测</div>
         {renderGroup(governStudios)}
+
+        {!localGatewayLive && (
+          <div style={{ marginTop: 10 }}>
+            <button
+              id="nav-quickstart"
+              className={`nav-item ${activeStudio === 'quickstart' ? 'active' : ''}`}
+              onClick={() => handleNav('quickstart')}
+              title="3 步接入本机网关"
+            >
+              <span className="nav-item-left">
+                <Compass size={15} />
+                <span>快速接入指南</span>
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="sidebar-footer">
         <div className="gateway-status-card">
           <div className="gateway-status-top">
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600 }}>
               <span className={`status-dot ${localGatewayLive ? 'live' : 'warn'}`} />
-              <span id="gateway-mode-label">
-                {localGatewayLive ? '本地网关已直连' : '在线演练模式'}
-              </span>
+              {localGatewayLive ? '本地网关已直连' : '在线体验模式'}
             </span>
-            <span className="tag tag-mono">v2.0</span>
+            <span className="tag tag-mono" style={{ padding: '1px 6px' }}>
+              v2.1
+            </span>
           </div>
-          <div className="gateway-addr" style={{ marginBottom: 8 }}>
-            {state.remoteAccess.bindHost}:{state.gatewayPort} · {state.remoteAccess.mode}
+          <div className="gateway-status-sub tabular">
+            {localGatewayLive
+              ? `127.0.0.1:${state.gatewayPort} · ${state.remoteAccess.mode}`
+              : '浏览器沙盒 · 未连接本机'}
           </div>
           {localGatewayLive ? (
             <button
-              id="btn-sync-gateway"
+              id="btn-refresh-gateway"
               className="btn btn-sm"
               style={{ width: '100%' }}
               onClick={onRefreshGateway}
@@ -329,22 +367,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ) : (
             <button
               id="btn-connect-gateway"
-              className="btn btn-sm"
+              className="btn btn-sm btn-accent"
               style={{ width: '100%' }}
               onClick={onConnectGateway}
             >
-              连接本地网关 127.0.0.1:{state.gatewayPort}
+              {offerDirectConnect ? '连接本机网关 (:3425)' : '3 步部署本机网关'}
             </button>
           )}
         </div>
 
-        <div className="sidebar-util-row">
+        <div style={{ display: 'flex', gap: 6 }}>
           <button
             id="btn-theme-toggle"
             className="btn btn-sm"
+            style={{ flex: 1 }}
             onClick={onToggleTheme}
             title="切换宣纸浅色 / 夜羽深色"
-            style={{ flex: 1 }}
           >
             {state.theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
             <span>{state.theme === 'light' ? '夜羽' : '宣纸'}</span>
@@ -353,7 +391,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             id="btn-currency-toggle"
             className="btn btn-sm"
             onClick={onToggleCurrency}
-            title="切换计费货币"
+            title="切换计费展示币种"
           >
             {state.currency === 'CNY' ? '¥ CNY' : '$ USD'}
           </button>
@@ -361,7 +399,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             id="btn-reset-demo"
             className="btn btn-sm btn-icon"
             onClick={onResetDemo}
-            title="重置示例数据"
+            title="重置为初始默认状态"
+            aria-label="重置"
           >
             <RotateCcw size={13} />
           </button>

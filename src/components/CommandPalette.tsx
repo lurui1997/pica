@@ -11,6 +11,7 @@ interface CommandPaletteProps {
   onToggleTheme: () => void;
   onToggleCli: () => void;
   onPickAgent: (agentId: string) => void;
+  onOpenWelcome: () => void;
   onClose: () => void;
 }
 
@@ -23,12 +24,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onToggleTheme,
   onToggleCli,
   onPickAgent,
+  onOpenWelcome,
   onClose,
 }) => {
   const [query, setQuery] = useState('');
 
   const items = useMemo(() => {
     const base = [
+      { id: 'nav-welcome', group: '工作台', label: '前往 · 产品入口与全景介绍', run: onOpenWelcome },
+      { id: 'nav-quickstart', group: '工作台', label: '前往 · 快速接入指南（3 步接入本机网关）', run: () => onNavigate('quickstart') },
       { id: 'nav-workspace', group: '工作台', label: '前往 · 协作工作台（项目看板与 HITL 审批）', run: () => onNavigate('workspace') },
       { id: 'nav-agents', group: '工作台', label: '前往 · 运行时中心（本机 Coding Agents 与多运行时网格）', run: () => onNavigate('agents') },
       { id: 'nav-library', group: '工作台', label: '前往 · 运行时中心 / 统一资料库与 MCP 同步', run: () => onNavigate('library') },
@@ -78,7 +82,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     ];
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((it) => it.label.toLowerCase().includes(q) || it.group.toLowerCase().includes(q));
+    return base.filter(
+      (it) =>
+        it.label.toLowerCase().includes(q) ||
+        it.group.toLowerCase().includes(q) ||
+        it.id.toLowerCase().includes(q)
+    );
   }, [
     query,
     state,
@@ -87,6 +96,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onSwitchTenant,
     onSetActiveRole,
     onPickAgent,
+    onOpenWelcome,
     onToggleTheme,
     onToggleCli,
   ]);

@@ -10,14 +10,24 @@ import type {
 } from '../../src/types/pica';
 import type { MicroRouter } from '../httpRouter';
 import { issueScopedTokenMaterial, recordAudit } from '../security';
+import { PICA_VERSION } from '../version';
 import type { RouteDeps } from './gatewayRoutes';
 
-const VALID_ROLES: TenantRole[] = [
+const VALID_ROLES: readonly TenantRole[] = [
   'owner',
   'admin',
   'maintainer',
   'developer',
   'viewer',
+];
+
+const VALID_TOKEN_SCOPES: readonly TokenScope[] = [
+  'gateway:invoke',
+  'projects:read',
+  'projects:write',
+  'approvals:decide',
+  'runtimes:manage',
+  'admin',
 ];
 
 export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void {
@@ -28,7 +38,7 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
     ctx.send(200, {
       ok: true,
       mode: 'local-gateway',
-      version: '2.0.0',
+      version: PICA_VERSION,
       picaHome: store.picaHome,
       activeTenantId: state.activeTenantId,
       activeRole: state.activeRole,
@@ -272,15 +282,46 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
         .toISOString()
         .slice(0, 10);
 
+      const tokenCfg = store.getConfig();
+      if (!tokenCfg.tenants.some((t) => t.id === targetTenantId)) {
+        return ctx.send(400, {
+          error: `Unknown tenant: ${targetTenantId}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      if (!VALID_ROLES.includes(roleRaw)) {
+        return ctx.send(400, {
+          error: `Unknown role: ${roleRaw}. Expected one of ${VALID_ROLES.join(', ')}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      const unknownScopes = scopes.filter((scope) => !VALID_TOKEN_SCOPES.includes(scope));
+      if (unknownScopes.length > 0) {
+        return ctx.send(400, {
+          error: `Unknown scope: ${unknownScopes.join(', ')}. Expected one of ${VALID_TOKEN_SCOPES.join(', ')}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      const requestedProjectId =
+        typeof body.projectId === 'string' && body.projectId.trim()
+          ? body.projectId.trim()
+          : undefined;
+      if (requestedProjectId) {
+        const project = tokenCfg.projects.find((p) => p.id === requestedProjectId);
+        if (!project || project.tenantId !== targetTenantId) {
+          return ctx.send(400, {
+            error: `Unknown project for tenant ${targetTenantId}: ${requestedProjectId}`,
+            type: 'pica_invalid_token_request',
+          });
+        }
+      }
+
       const newToken: ScopedAccessToken = {
         id,
         name: String(body.name || 'Scoped Gateway Token').trim(),
         prefix,
         tenantId: targetTenantId,
-        projectId:
-          typeof body.projectId === 'string' && body.projectId.trim()
-            ? body.projectId.trim()
-            : undefined,
+        projectId: requestedProjectId,
         role: roleRaw,
         scopes,
         createdBy: ctx.sec!.actor,

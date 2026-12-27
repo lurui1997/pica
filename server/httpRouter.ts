@@ -1,12 +1,42 @@
 import type http from 'node:http';
+import { isLoopbackIp, normalizeIp } from '../src/engine/rbac';
 import type { RbacPermission, TokenScope } from '../src/types/pica';
-import { authenticateAndAuthorize, type RequestSecurityContext } from './security';
+import {
+  authenticateAndAuthorize,
+  isAllowedControlPlaneOrigin,
+  type RequestSecurityContext,
+} from './security';
 import type { PicaLocalStore } from './storage';
 
 export const CORS_HEADERS =
   'Content-Type, Authorization, x-api-key, anthropic-version, x-goog-api-key, x-pica-agent, x-pica-tenant, x-pica-project, x-pica-role, x-pica-token';
+export const CORS_METHODS = 'GET, POST, PATCH, PUT, DELETE, OPTIONS';
 
 const MAX_JSON_BODY_BYTES = 4 * 1024 * 1024; // 4 MB guard for large prompts/diffs
+
+export function applyCorsHeaders(
+  req: http.IncomingMessage | undefined,
+  headers: Record<string, string>,
+  surface: 'control' | 'proxy'
+): void {
+  if (surface === 'proxy' || !req) {
+    headers['Access-Control-Allow-Origin'] = '*';
+    headers['Access-Control-Allow-Headers'] = CORS_HEADERS;
+    headers['Access-Control-Allow-Methods'] = CORS_METHODS;
+    return;
+  }
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  const socketIp = normalizeIp(req.socket?.remoteAddress);
+  if (
+    origin &&
+    isAllowedControlPlaneOrigin(origin, req.headers.host, isLoopbackIp(socketIp))
+  ) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Vary'] = 'Origin';
+    headers['Access-Control-Allow-Headers'] = CORS_HEADERS;
+    headers['Access-Control-Allow-Methods'] = CORS_METHODS;
+  }
+}
 
 export class HttpError extends Error {
   constructor(
@@ -23,18 +53,19 @@ export function sendJson(
   res: http.ServerResponse,
   status: number,
   payload: unknown,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
+  req?: http.IncomingMessage,
+  surface: 'control' | 'proxy' = 'proxy'
 ): void {
   if (res.headersSent) return;
-  res.writeHead(status, {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': CORS_HEADERS,
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     ...(extraHeaders ?? {}),
-  });
+  };
+  applyCorsHeaders(req, headers, surface);
+  res.writeHead(status, headers);
   res.end(JSON.stringify(payload, null, 2));
 }
 
@@ -144,6 +175,8 @@ export class MicroRouter {
   ): Promise<boolean> {
     const method = (req.method || 'GET').toUpperCase();
     const pathname = url.pathname;
+    const surface: 'control' | 'proxy' =
+      pathname === '/api' || pathname.startsWith('/api/') ? 'control' : 'proxy';
 
     for (const route of this.routes) {
       if (route.method !== method) continue;
@@ -176,14 +209,18 @@ export class MicroRouter {
               res,
               authResult.status,
               { error: { type: authResult.errorType, message: authResult.message } },
-              extra
+              extra,
+              req,
+              surface
             );
           } else {
             sendJson(
               res,
               authResult.status,
               { error: authResult.message, type: authResult.errorType },
-              extra
+              extra,
+              req,
+              surface
             );
           }
           return true;
@@ -204,20 +241,30 @@ export class MicroRouter {
           return cachedBody;
         },
         send: (status, payload, extraHeaders) =>
-          sendJson(res, status, payload, extraHeaders),
+          sendJson(res, status, payload, extraHeaders, req, surface),
       };
 
       try {
         await route.handler(ctx);
       } catch (err) {
         if (err instanceof HttpError) {
-          sendJson(res, err.status, {
-            error: { type: err.errorType, message: err.message },
-          });
+          sendJson(
+            res,
+            err.status,
+            { error: { type: err.errorType, message: err.message } },
+            undefined,
+            req,
+            surface
+          );
         } else {
-          sendJson(res, 500, {
-            error: { type: 'pica_internal_error', message: String(err) },
-          });
+          sendJson(
+            res,
+            500,
+            { error: { type: 'pica_internal_error', message: String(err) } },
+            undefined,
+            req,
+            surface
+          );
         }
       }
       return true;

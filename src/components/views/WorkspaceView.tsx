@@ -413,7 +413,6 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
                 点击任意任务展开右侧抽屉，查看独立 Worktree 与人机协同对话
               </div>
             </div>
-
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               {viewMode === 'list' && (
                 <div className="segmented" role="group" aria-label="状态筛选">

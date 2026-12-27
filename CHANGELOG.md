@@ -13,14 +13,32 @@
   - 在 `server/security.ts` 中实现真实滑动窗口 RPM 限流器，针对 Scoped Token 强制执行 `remoteAccess.rateLimitRpm` 并返回标准 `HTTP 429 pica_rate_limited` + `Retry-After` 响应头。
 
 ### 审美与交互重构（Swiss-Japanese Atelier 6-Studio 体验）
-- **6 大工作室信息架构 + 墨线 `StudioTabs`**：将原有 10 个碎片化导航聚合为 6 个静谧清晰的工作室（`协作工作台`、`运行时中心`、`模型与网关`、`安全与脱敏`、`远程接入`、`用量洞察`），支持 `1`–`6` 全局快捷键直达与 `⌘K` 深层子标签跳转。
+- **6 大工作室信息架构 + 墨线 `StudioTabs`**：将碎片化导航聚合为 6 个静谧清晰的工作室（`协作工作台`、`运行时中心`、`模型与网关`、`安全与脱敏`、`远程接入`、`用量洞察`），保留产品入口与 3 步快速接入向导，支持 `1`–`6` 全局快捷键直达与 `⌘K` 深层子标签跳转。
 - **减负 56px 顶栏与定制悬浮控件**：彻底移除原生 `<select>` 与拥挤按钮，将租户切换升级为侧边栏置顶定制浮层，顶栏精简为上下文面包屑 + RBAC 角色药丸浮层 + 菜单栏 + CLI + `⌘K` 搜索条。
 - **人机协作工作台全面重构 (`WorkspaceView`)**：
   - 以带内联日/月预算进度条的 **项目丝带（Project Ribbon）** 取代冗余 KPI 墙；
   - 引入 Linear 风格的 **协作任务账本（Task Ledger）**（默认高密度列表 + 可横向呼吸滚动的看板视图切换）；
   - 新增右侧 **滑出式任务检视抽屉（Slide-Over Task Inspector）** 承载独立 Git Worktree 路径、状态切换与 Human ↔ AI 对话线程；
-  - 在 **HITL 高风险审批门** 引入语法着色的 `DiffCodeBlock` 与全站统一的的无障碍 `Modal` 原语。
-- **构建优化**：通过 Vite `manualChunks` 拆分 `vendor-react` 与 `vendor-icons`，零体积告警并提升缓存复用率。
+  - 在 **HITL 高风险审批门** 引入自动换行的语法着色 `DiffCodeBlock` 与全站统一的无障碍 `Modal` 原语。
+- **构建优化**：通过 Vite `manualChunks` 拆分 `vendor-react` 与 `vendor-icons`，配合路由懒加载实现零体积告警构建。
+
+---
+
+## [2.0.1] - 2026-12-17
+
+### 安全
+- 收紧本地控制面 `/api/*`：去掉通配 CORS，环回连接只接受 `127.0.0.1` / `localhost` 的 Host，写操作强制 `Content-Type: application/json`，并拒绝跨站 Origin。`/v1/*` 模型代理仍对兼容客户端开放。
+
+### 体验
+- 1280–1600px 下把 HITL 面板放到看板下方，并给看板列设置最小宽度。
+- 390px 视口消除横向溢出：顶栏动作收成图标，代码块与拓扑图在内部滚动。
+- 在线演练模式增加可关闭的提示条与三步引导；非本机环境改为「本地运行指南」，不再直接请求 `127.0.0.1`。
+- 十个视图同步到 URL hash，刷新、分享与浏览器前进后退保持当前视图。
+- 视图标题统一到 v2「人机协作、多运行时调度与零信任协议网关」叙事；视图按需懒加载，字体只保留必要字重。
+
+### 发布
+- README 增加英文简介、同类项目对比与界面预览。补齐 Open Graph / Twitter 卡片。
+- GitHub Pages 产物不再包含 `dist/server.mjs` 与 `dist/cli.mjs`，并发布 `/overview/`。
 
 ---
 

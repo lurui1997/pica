@@ -41,9 +41,9 @@
   --shadow-lg: 0 24px 60px rgba(22, 21, 19, 0.15), 0 6px 16px rgba(22, 21, 19, 0.06);
 
   /* Typography */
-  --font-display: 'Instrument Serif', 'Noto Serif SC', Georgia, serif;
-  --font-sans: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: 'Instrument Serif', 'Noto Serif SC', 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Sarasa Mono SC', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Radii */
   --radius-xs: 6px;

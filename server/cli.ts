@@ -9,6 +9,18 @@ import { createPicaServer } from './index';
 import { syncLibraryToDisk } from './librarySync';
 import { issueScopedTokenMaterial } from './security';
 import { PicaLocalStore } from './storage';
+import { runPrivacyMasking } from '../src/engine/masking';
+import { PICA_VERSION } from './version';
+
+const TENANT_ROLES: readonly TenantRole[] = ['owner', 'admin', 'maintainer', 'developer', 'viewer'];
+const TOKEN_SCOPES: readonly TokenScope[] = [
+  'gateway:invoke',
+  'projects:read',
+  'projects:write',
+  'approvals:decide',
+  'runtimes:manage',
+  'admin',
+];
 
 const ALIAS_MAP: Record<string, string> = {
   claude: 'claude-code',
@@ -27,7 +39,7 @@ const ALIAS_MAP: Record<string, string> = {
 
 function printHelp() {
   console.log(`
-灵鹊 Pica CLI v2.0 — 人机协作、多运行时调度与零信任协议网关
+灵鹊 Pica CLI v${PICA_VERSION} — 人机协作、多运行时调度与零信任协议网关
 
 用法：
   pica start [--port=3425] [--lan]             启动本地协议网关与控制台 (127.0.0.1:3425)
@@ -38,6 +50,8 @@ function printHelp() {
   pica use <focus|budget|max|offline>          一键切换全局方案并同步写入本机 Agent 配置
   pica quota                                   查看所有供应商密钥状态、额度窗口与健康状态
   pica sync                                    将统一资料库中的指令与 MCP 写入各 Agent
+  pica group ls                                查看智能路由组、策略与默认模型
+  pica mask test <文本>                        用当前脱敏规则试算一段文本
   pica tenant ls                               查看多租户组织及安全合规策略基线
   pica project ls                              查看所有协同项目、仓库与预算熔断状态
   pica runtime ls                              查看多运行时网格节点（CLI/ACP/Docker/Local/Remote）
@@ -45,6 +59,7 @@ function printHelp() {
   pica token create <name> [--tenant=] [--scopes=] 签发一次性 Scoped Bearer Token
   pica token revoke <tokenId>                  立即吊销指定远程访问令牌
   pica doctor                                  检查本地网关端口、配置目录与已安装 Agent 状态
+  pica version                                 显示版本号
 `);
 }
 
@@ -54,6 +69,11 @@ async function main() {
 
   if (sub === 'help' || sub === '--help' || sub === '-h') {
     printHelp();
+    return;
+  }
+
+  if (sub === 'version' || sub === '--version' || sub === '-v') {
+    console.log(PICA_VERSION);
     return;
   }
 
@@ -266,6 +286,38 @@ async function main() {
     return;
   }
 
+  if (sub === 'group' && (args[1] === 'ls' || args[1] === 'list' || !args[1])) {
+    const state = store.getHydratedState();
+    console.log(`${'GROUP'.padEnd(24)} ${'STRATEGY'.padEnd(13)} ${'MEMBERS'.padEnd(8)} DEFAULT`);
+    console.log('─'.repeat(84));
+    for (const g of state.groups) {
+      console.log(
+        `${`group/${g.id}`.padEnd(24)} ${g.strategy.padEnd(13)} ${String(g.members.length).padEnd(8)} ${g.defaultModel}`
+      );
+    }
+    return;
+  }
+
+  if (sub === 'mask' && args[1] === 'test') {
+    const sample = args.slice(2).join(' ');
+    if (!sample) {
+      console.error('用法：pica mask test "OPENAI_API_KEY=sk-proj-abc1234567890xyz email=ops@corp.io"');
+      process.exitCode = 1;
+      return;
+    }
+    const state = store.getHydratedState();
+    const res = runPrivacyMasking(
+      sample,
+      state.maskRules,
+      state.customMaskWords,
+      state.neverMaskList,
+      true
+    );
+    console.log(`脱敏命中：${res.findings.length} 处${res.blocked ? '（已拦截）' : ''}`);
+    console.log(`厂商收到：${res.maskedText}`);
+    return;
+  }
+
   if (sub === 'tenant' && (args[1] === 'ls' || !args[1])) {
     const state = store.getHydratedState();
     console.log(`${'TENANT ID'.padEnd(18)} ${'TIER'.padEnd(11)} ${'MASK LOCK'.padEnd(10)} ${'BUDGET'.padEnd(18)} NAME`);
@@ -331,6 +383,31 @@ async function main() {
       const scopes: TokenScope[] = scopesFlag
         ? (scopesFlag.split(',').filter(Boolean) as TokenScope[])
         : ['gateway:invoke', 'projects:read'];
+
+      const known = store.getConfig();
+      const tenantId = tenantFlag || known.activeTenantId;
+      const problems: string[] = [];
+      if (!known.tenants.some((t) => t.id === tenantId)) {
+        problems.push(`未知租户：${tenantId}（可用：${known.tenants.map((t) => t.id).join(', ')}）`);
+      }
+      if (!TENANT_ROLES.includes(roleFlag)) {
+        problems.push(`未知角色：${roleFlag}（可用：${TENANT_ROLES.join(', ')}）`);
+      }
+      const unknownScopes = scopes.filter((scope) => !TOKEN_SCOPES.includes(scope));
+      if (unknownScopes.length > 0) {
+        problems.push(`未知作用域：${unknownScopes.join(', ')}（可用：${TOKEN_SCOPES.join(', ')}）`);
+      }
+      if (projectFlag) {
+        const project = known.projects.find((p) => p.id === projectFlag);
+        if (!project || project.tenantId !== tenantId) {
+          problems.push(`租户 ${tenantId} 下没有项目：${projectFlag}`);
+        }
+      }
+      if (problems.length > 0) {
+        for (const problem of problems) console.error(problem);
+        process.exitCode = 1;
+        return;
+      }
 
       const { plainToken, prefix, tokenHash } = issueScopedTokenMaterial();
       const cfg = store.getConfig();
@@ -408,6 +485,10 @@ async function main() {
     return;
   }
 
+  if (args.length > 0) {
+    console.error(`未知命令：${args.join(' ')}`);
+    process.exitCode = 1;
+  }
   printHelp();
 }
 
