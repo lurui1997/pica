@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -737,6 +738,62 @@ async function runIntegrationTests() {
     });
     assert.equal(proxyStillOpen.status, 200, '/v1 proxy must stay reachable for compatible clients');
     assert.equal(proxyStillOpen.headers['access-control-allow-origin'], '*');
+
+    // Health reports the package version instead of a hard-coded string
+    const pkgVersion = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string }).version;
+    const healthVersion = (await (await fetch(`${pica.baseUrl}/api/health`)).json()) as { version: string };
+    assert.equal(healthVersion.version, pkgVersion, '/api/health must report the package.json version');
+
+    // Token issuance rejects unknown tenants, roles, scopes and cross-tenant projects
+    const tokenCountBeforeInvalid = pica.store.getConfig().scopedTokens.length;
+    const invalidTokenBodies: Record<string, unknown>[] = [
+      { name: 'bad-tenant', tenantId: 'tenant-does-not-exist' },
+      { name: 'bad-role', role: 'superadmin' },
+      { name: 'bad-scope', scopes: ['gateway:invoke', 'bogus:scope'] },
+      { name: 'cross-tenant-project', tenantId: 'tenant-finsec', projectId: 'proj-pica-core' },
+    ];
+    for (const body of invalidTokenBodies) {
+      const invalidRes = await fetch(`${pica.baseUrl}/api/tokens`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      assert.equal(invalidRes.status, 400, `Invalid token request must be rejected: ${JSON.stringify(body)}`);
+      const invalidJson = (await invalidRes.json()) as { type?: string };
+      assert.equal(invalidJson.type, 'pica_invalid_token_request');
+    }
+    assert.equal(
+      pica.store.getConfig().scopedTokens.length,
+      tokenCountBeforeInvalid,
+      'Rejected token requests must not persist a token'
+    );
+
+    // CLI: version, group ls, mask test, and unknown commands
+    const cliEnv = { ...process.env, PICA_HOME: picaHome, PICA_USER_HOME: userHome };
+    const runCli = (args: string[]) =>
+      spawnSync(process.execPath, ['--import', 'tsx', path.join(process.cwd(), 'server', 'cli.ts'), ...args], {
+        encoding: 'utf8',
+        env: cliEnv,
+      });
+    const versionRun = runCli(['--version']);
+    assert.equal(versionRun.status, 0);
+    assert.equal(versionRun.stdout.trim(), pkgVersion);
+
+    const groupRun = runCli(['group', 'ls']);
+    assert.equal(groupRun.status, 0);
+    assert.match(groupRun.stdout, /group\/coding-intent/);
+
+    const maskRun = runCli(['mask', 'test', 'contact', 'ops@corp.io']);
+    assert.equal(maskRun.status, 0);
+    assert.match(maskRun.stdout, /\{\{EMAIL_/);
+    assert.doesNotMatch(maskRun.stdout, /ops@corp\.io/);
+
+    const unknownRun = runCli(['definitely-not-a-command']);
+    assert.equal(unknownRun.status, 1, 'Unknown CLI commands must exit non-zero');
+
+    const badCliToken = runCli(['token', 'create', 'bad', '--tenant=tenant-does-not-exist']);
+    assert.equal(badCliToken.status, 1, 'CLI must refuse tokens for unknown tenants');
+    assert.equal(pica.store.getConfig().scopedTokens.length, tokenCountBeforeInvalid);
 
     console.log(
       '✓ All Pica v2 local gateway integration tests passed (v1 proxy/failover/unmasking/disk + v2 RBAC/tokens/multi-tenant/CIDR/budget/HITL/runtime probe).'

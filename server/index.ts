@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PICA_VERSION } from './version';
 import {
   addTaskCommentInState,
   createProjectInState,
@@ -50,6 +51,16 @@ import {
   issueScopedTokenMaterial,
 } from './security';
 import { PicaLocalStore } from './storage';
+
+const TENANT_ROLES: readonly TenantRole[] = ['owner', 'admin', 'maintainer', 'developer', 'viewer'];
+const TOKEN_SCOPES: readonly TokenScope[] = [
+  'gateway:invoke',
+  'projects:read',
+  'projects:write',
+  'approvals:decide',
+  'runtimes:manage',
+  'admin',
+];
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -291,7 +302,7 @@ export async function createPicaServer(
       return sendJson(res, 200, {
         ok: true,
         mode: 'local-gateway',
-        version: '2.0.0',
+        version: PICA_VERSION,
         picaHome: store.picaHome,
         activeTenantId: state.activeTenantId,
         activeRole: state.activeRole,
@@ -573,6 +584,38 @@ export async function createPicaServer(
         : (['gateway:invoke', 'projects:read'] as TokenScope[]);
       const daysValid = Math.max(1, Number(body.daysValid) || 30);
       const expDate = new Date(Date.now() + daysValid * 86_400_000).toISOString().slice(0, 10);
+
+      const tokenCfg = store.getConfig();
+      if (!tokenCfg.tenants.some((t) => t.id === targetTenantId)) {
+        return sendJson(res, 400, {
+          error: `Unknown tenant: ${targetTenantId}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      if (!TENANT_ROLES.includes(roleRaw)) {
+        return sendJson(res, 400, {
+          error: `Unknown role: ${roleRaw}. Expected one of ${TENANT_ROLES.join(', ')}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      const unknownScopes = scopes.filter((scope) => !TOKEN_SCOPES.includes(scope));
+      if (unknownScopes.length > 0) {
+        return sendJson(res, 400, {
+          error: `Unknown scope: ${unknownScopes.join(', ')}. Expected one of ${TOKEN_SCOPES.join(', ')}`,
+          type: 'pica_invalid_token_request',
+        });
+      }
+      const requestedProjectId =
+        typeof body.projectId === 'string' && body.projectId.trim() ? body.projectId.trim() : undefined;
+      if (requestedProjectId) {
+        const project = tokenCfg.projects.find((p) => p.id === requestedProjectId);
+        if (!project || project.tenantId !== targetTenantId) {
+          return sendJson(res, 400, {
+            error: `Unknown project for tenant ${targetTenantId}: ${requestedProjectId}`,
+            type: 'pica_invalid_token_request',
+          });
+        }
+      }
 
       const newToken: ScopedAccessToken = {
         id,

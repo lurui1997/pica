@@ -167,9 +167,12 @@ pica restore claude
 pica tenant ls
 pica project ls
 pica runtime ls
+pica group ls
+pica mask test "email ops@corp.io"
 pica token ls
 pica token create ci-bot --tenant=tenant-finsec --scopes=gateway:invoke,projects:read
 pica token revoke <tokenId>
+pica version
 ```
 
 ## 配置
