@@ -2,7 +2,7 @@
 
 **本地优先的 AI Agent 协议网关与人机协作控制台：四协议互转、本地隐私脱敏、作用域令牌与 HITL 审批看板，都跑在你自己的电脑上。**
 
-[在线体验](https://lurui1997.github.io/pica/) · [架构一页](https://lurui1997.github.io/pica/overview/) · [更新日志](./CHANGELOG.md)
+[English](./README_EN.md) · [在线体验](https://lurui1997.github.io/pica/) · [架构一页](https://lurui1997.github.io/pica/overview/) · [更新日志](./CHANGELOG.md)
 
 [![Version](https://img.shields.io/badge/Version-2.0.1-1e7a52?style=flat-square)](./CHANGELOG.md)
 [![Live Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-0f6d72?style=flat-square)](https://lurui1997.github.io/pica/)
@@ -199,6 +199,7 @@ pica/
 
 | 文档 | 内容 | 读者 |
 | :-- | :-- | :-- |
+| **[English README](./README_EN.md)** | English overview and quick start | Global readers |
 | **[开源生态调研 (`docs/OSS_RESEARCH.md`)](./docs/OSS_RESEARCH.md)** | 看板、运行时、网关与零信任的对照，以及安全教训 | 选型 |
 | **[技术设计 (`docs/COLLABORATION_DESIGN.md`)](./docs/COLLABORATION_DESIGN.md)** | 五层架构、HITL 时序、RBAC、威胁模型 | 研发与安全评审 |
 | **[运维与 API (`docs/OPERATIONS_AND_API.md`)](./docs/OPERATIONS_AND_API.md)** | 隧道部署、REST、错误码、CLI | 运维与集成 |
