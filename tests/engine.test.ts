@@ -3,7 +3,7 @@ import { INITIAL_STATE } from '../src/data/seed';
 import { executePicaCli } from '../src/engine/cli';
 import { createTaskInState, decideApprovalInState } from '../src/engine/collaboration';
 import { generateSurgicalConfigDiff } from '../src/engine/configDiff';
-import { isValidLuhn, restoreMaskedText, runPrivacyMasking } from '../src/engine/masking';
+import { isValidChineseId, isValidLuhn, restoreMaskedText, runPrivacyMasking } from '../src/engine/masking';
 import {
   applyMiddlewaresToPayload,
   buildProtocolPayload,
@@ -193,6 +193,21 @@ function testCollaborationAndHitl() {
   const tenantCli = executePicaCli('pica tenant ls', INITIAL_STATE);
   assert.ok(tenantCli.lines.some((l) => l.includes('tenant-finsec')));
 }
+
+
+function chineseIdWithChecksum(body17: string): string {
+  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+  const codes = ['1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'];
+  let sum = 0;
+  for (let i = 0; i < 17; i++) sum += Number(body17[i]) * weights[i];
+  return body17 + codes[sum % 11];
+}
+
+assert.equal(isValidChineseId(chineseIdWithChecksum('11010119900101001')), true);
+assert.equal(isValidChineseId(chineseIdWithChecksum('11010120000229001')), true);
+assert.equal(isValidChineseId(chineseIdWithChecksum('11010119900229001')), false);
+assert.equal(isValidChineseId(chineseIdWithChecksum('11010119900231001')), false);
+assert.equal(isValidChineseId(chineseIdWithChecksum('11010119900431001')), false);
 
 testPrivacyMasking();
 testSmartRoutingAndFailover();
