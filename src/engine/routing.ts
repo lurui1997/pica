@@ -22,9 +22,12 @@ export interface RoutingSimulationResult {
 }
 
 export function splitModelSlug(slug: string): { providerId: string; modelId: string } {
-  const idx = slug.indexOf('/');
-  if (idx === -1) return { providerId: 'custom', modelId: slug };
-  return { providerId: slug.slice(0, idx), modelId: slug.slice(idx + 1) };
+  const trimmed = slug.trim();
+  const idx = trimmed.indexOf('/');
+  if (idx === -1) return { providerId: 'custom', modelId: trimmed };
+  const providerId = trimmed.slice(0, idx).trim() || 'custom';
+  const modelId = trimmed.slice(idx + 1).trim();
+  return { providerId, modelId };
 }
 
 export function simulateRoute(
