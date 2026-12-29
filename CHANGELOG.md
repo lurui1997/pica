@@ -4,6 +4,15 @@
 
 ---
 
+## [2.2.0] - 2026-12-29
+
+### 网关可观测与协议保真
+- 新增统一请求轨迹 `GET /api/traces`，记录路由转移链、协议保真账本、缓存亲和、实测/估算用量与脱敏次数。
+- 协议互转保留 thinking.signature、Gemini thoughtSignature、cache_control、prompt_cache_key、reasoning_effort=xhigh/max 与 Responses encrypted_content；跨协议 SSE 以状态机翻译流式工具调用。
+- 默认按稳定键序归一化工具 schema，避免 MCP 键序抖动打穿 Prompt Cache；工具续轮在全部路由策略下锁定原模型。
+- 同协议流式响应提取真实 usage，显式 `0` 缓存单价视为免费；上下文超长即使被上游包成 502 也返回 400 且不盲目转移。
+- 控制台协议实验室、用量洞察与路由实验室接入同一套纯引擎模块，GitHub Pages 以交互演练方式运行真实代码。
+
 ## [2.1.0] - 2026-12-27
 
 ### 架构匠心重构（零外部依赖服务端模块化）

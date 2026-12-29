@@ -366,6 +366,8 @@ export const INITIAL_STATE: PicaState = {
           contextK: 128,
           inputPricePerM: 0.27,
           outputPricePerM: 1.1,
+          cacheReadPricePerM: 0.07,
+          cacheWritePricePerM: 0.27,
           supportsReasoning: true,
           supportsVision: false,
           speedTag: 'balanced',

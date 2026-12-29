@@ -72,6 +72,9 @@ export const picaApi = {
   getState: (baseUrl: string, ctx?: ApiContextHeaders) =>
     requestJson<PicaState>(baseUrl, '/api/state', undefined, ctx),
 
+  getTraces: (baseUrl: string, ctx?: ApiContextHeaders) =>
+    requestJson<{ traces: unknown[] }>(baseUrl, '/api/traces', undefined, ctx),
+
   scanAgents: (baseUrl: string, ctx?: ApiContextHeaders) =>
     requestJson<PicaState>(baseUrl, '/api/agents/scan', { method: 'POST' }, ctx),
 
