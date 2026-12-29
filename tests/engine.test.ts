@@ -219,3 +219,13 @@ testCollaborationAndHitl();
 console.log(
   '✓ All Pica v2 core engine tests passed (masking, routing, protocol, RBAC/CIDR, budget, HITL collab, CLI).'
 );
+
+for (const effort of ['low', 'medium', 'high'] as const) {
+  const payload = buildProtocolPayload('anthropic-messages', {
+    ...SAMPLE_CANONICAL_REQUEST,
+    reasoningEffort: effort,
+  });
+  const thinking = payload.thinking as { budget_tokens: number };
+  assert.ok((payload.max_tokens as number) > thinking.budget_tokens, effort);
+  if (effort !== 'high') assert.equal(payload.max_tokens, 8192);
+}
