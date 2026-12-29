@@ -267,6 +267,14 @@ testStableStringifyAndShuffledToolKeys();
 testPrefixChangeCauses();
 testToolFollowupAcrossProtocols();
 testMeasuredUsageTap();
+
+{
+  const cacheOnly = createSseUsageTap('anthropic-messages');
+  cacheOnly.push('data: {"type":"message_start","message":{"usage":{"input_tokens":0,"cache_creation_input_tokens":24}}}\n\n');
+  const result = cacheOnly.finish();
+  assert.equal(result.usageSource, 'measured');
+  assert.equal(result.cacheWriteTokens, 24);
+}
 testExplicitZeroCachePrice();
 
 console.log('✓ cache prefix, usage tap, and cache price tests passed');
