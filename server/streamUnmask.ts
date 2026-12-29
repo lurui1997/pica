@@ -127,6 +127,11 @@ export class StreamUnmasker {
     if (this.entries.length === 0) return chunk;
 
     const combined = this.replaceAll(this.buffer + chunk);
+    // The two opening braces of a placeholder may arrive in separate chunks.
+    if (combined.endsWith('{') && !combined.endsWith('{{')) {
+      this.buffer = '{';
+      return combined.slice(0, -1);
+    }
     const lastOpen = combined.lastIndexOf('{{');
     if (lastOpen === -1) {
       this.buffer = '';
