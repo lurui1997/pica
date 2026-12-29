@@ -53,14 +53,15 @@ export function buildProtocolPayload(
   const bareModel = req.model.includes('/') ? req.model.split('/').slice(1).join('/') : req.model;
 
   if (protocol === 'anthropic-messages') {
+    const budgetTokens = req.reasoningEffort === 'high' ? 16000 : req.reasoningEffort === 'medium' ? 6000 : 2048;
     return {
       model: bareModel,
-      max_tokens: 8192,
+      max_tokens: Math.max(8192, budgetTokens + 2048),
       stream: req.stream,
       system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
       thinking: {
         type: 'enabled',
-        budget_tokens: req.reasoningEffort === 'high' ? 16000 : req.reasoningEffort === 'medium' ? 6000 : 2048,
+        budget_tokens: budgetTokens,
       },
       tools: [
         {
