@@ -60,7 +60,12 @@ export class GatewayRouter {
     const errors = (prev?.consecutiveErrors ?? 0) + 1;
 
     if (statusCode === 429) {
-      const parsedRetry = retryAfterHeader ? parseInt(retryAfterHeader, 10) : NaN;
+      let parsedRetry = retryAfterHeader ? parseInt(retryAfterHeader, 10) : NaN;
+      // RFC 9110 also permits Retry-After to be expressed as an HTTP date.
+      if (retryAfterHeader && /^[A-Za-z]{3,9}(?:,| ) /.test(retryAfterHeader.trim())) {
+        const retryAt = Date.parse(retryAfterHeader.trim());
+        parsedRetry = Number.isFinite(retryAt) ? Math.ceil((retryAt - Date.now()) / 1000) : NaN;
+      }
       const waitSec = Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : 45;
       this.runtimeHealth.set(providerId, {
         health: 'rate_limited',
