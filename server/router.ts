@@ -130,8 +130,8 @@ export class GatewayRouter {
 
     const providerById = new Map(state.providers.map((p) => [p.id, p]));
 
-    // Keep same model across tool follow-up rounds to preserve prompt cache and thinking signatures
-    if (group.strategy === 'intent' && isToolFollowup) {
+    // Keep same model across tool follow-up rounds for every strategy so prompt cache stays warm.
+    if (isToolFollowup) {
       const pinned = this.toolRoundPins.get(fingerprint);
       if (pinned) {
         return {
@@ -139,7 +139,7 @@ export class GatewayRouter {
             pinned.model,
             ...group.members.filter((m) => m !== pinned.model),
           ],
-          strategy: 'intent-pinned',
+          strategy: `${group.strategy}-pinned`,
           matchedRule: '工具调用续轮锁定',
           isPinnedToolRound: true,
         };

@@ -9,11 +9,17 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
+import {
+  classifyUpstreamError,
+  clientStatusForError,
+  shouldFailover,
+} from '../../../server/errorClass';
 import { simulateRoute, splitModelSlug, type RoutingSimulationResult } from '../../engine/routing';
 import type { PicaState, ProviderHealth, RoutingStrategy } from '../../types/pica';
 
 interface RoutingViewProps {
   state: PicaState;
+  interactiveDrill: boolean;
   onUpdateStrategy: (groupId: string, strategy: RoutingStrategy) => void;
   onUpdateIntentTarget: (groupId: string, ruleId: string, targetModel: string) => void;
   onSetProviderHealth: (providerId: string, health: ProviderHealth) => void;
@@ -56,6 +62,7 @@ const SAMPLE_PROMPTS = [
 
 export const RoutingView: React.FC<RoutingViewProps> = ({
   state,
+  interactiveDrill,
   onUpdateStrategy,
   onUpdateIntentTarget,
   onSetProviderHealth,
@@ -68,6 +75,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
   const [toolRoundsPinned, setToolRoundsPinned] = useState(0);
   const [lastPinnedModel, setLastPinnedModel] = useState<string | undefined>(undefined);
   const [lastResult, setLastResult] = useState<RoutingSimulationResult | null>(null);
+  const [drillNote, setDrillNote] = useState<string | null>(null);
 
   const group = state.groups.find((g) => g.id === selectedGroupId) ?? state.groups[0];
 
@@ -118,6 +126,7 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
           </p>
         </div>
         <div className="page-hero-actions">
+          {interactiveDrill && <span className="tag tag-ochre">交互演练 · 未连接本机网关</span>}
           {primaryProvider && (
             <button
               id="btn-simulate-429"
@@ -202,6 +211,46 @@ export const RoutingView: React.FC<RoutingViewProps> = ({
 
         <div className="surface-card-body">
           {/* Prompt bar + quick presets */}
+          <div className="scenario-row">
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                const classified = classifyUpstreamError({ status: 429, body: { error: { message: 'rate limit' } } });
+                setDrillNote(
+                  `${classified.class} → 冷却 45s → ${shouldFailover(classified.class) ? '转移到下一候选 ✓' : '停止'}`
+                );
+                if (primaryProvider) onSetProviderHealth(primaryProvider.id, 'rate_limited');
+                setLastResult(null);
+              }}
+            >
+              429 限流冷却转移
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                const classified = classifyUpstreamError({
+                  status: 502,
+                  body: { error: { message: 'maximum context length is 128000 tokens. context_length_exceeded' } },
+                });
+                setDrillNote(
+                  `上下文超长（上游包裹为 502）→ 直接返回 ${clientStatusForError(classified.class, 502)}，未盲目转移`
+                );
+              }}
+            >
+              502 包裹上下文超长不盲目转移
+            </button>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                const classified = classifyUpstreamError({ status: 401, body: { error: { message: 'invalid api key' } } });
+                setDrillNote(`无效密钥快速跳过 · ${classified.class} · ${shouldFailover(classified.class) ? '尝试下一把密钥或下一供应商' : ''}`);
+              }}
+            >
+              无效密钥快速跳过
+            </button>
+          </div>
+          {drillNote && <div className="metric-note" style={{ marginBottom: 10 }}>{drillNote}</div>}
+
           <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
             {SAMPLE_PROMPTS.map((sp) => (
               <button

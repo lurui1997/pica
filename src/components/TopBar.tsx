@@ -88,16 +88,8 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
         <div className="topbar-breadcrumb">
           <span className="topbar-title">{meta.studio}</span>
-          <span style={{ color: 'var(--border-strong)', fontSize: 13 }}>/</span>
-          <span
-            style={{
-              fontSize: 12.5,
-              color: 'var(--ink-muted)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
+          <span className="topbar-crumb-sep" style={{ color: 'var(--border-strong)', fontSize: 13 }}>/</span>
+          <span className="topbar-crumb-context">
             {active === 'workspace' && activeProject ? activeProject.name : meta.context}
           </span>
         </div>
@@ -191,7 +183,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="预览菜单栏快速切换面板"
         >
           <PanelTop size={14} />
-          <span>菜单栏</span>
+          <span className="topbar-action-label">菜单栏</span>
         </button>
 
         <button
@@ -201,7 +193,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="打开内置 pica CLI 终端"
         >
           <Terminal size={14} />
-          <span>CLI</span>
+          <span className="topbar-action-label">CLI</span>
         </button>
 
         <button

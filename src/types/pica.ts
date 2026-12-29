@@ -54,6 +54,8 @@ export interface ModelSpec {
   contextK: number;
   inputPricePerM: number;
   outputPricePerM: number;
+  cacheReadPricePerM?: number | null;
+  cacheWritePricePerM?: number | null;
   supportsReasoning: boolean;
   supportsVision: boolean;
   speedTag: 'ultra' | 'fast' | 'balanced' | 'deep';

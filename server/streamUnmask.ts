@@ -15,6 +15,11 @@ const SKIP_STRUCTURAL_KEYS = new Set([
   'reasoning_effort',
   'effort',
   'object',
+  'signature',
+  'thoughtSignature',
+  'encrypted_content',
+  'cache_control',
+  'prompt_cache_key',
 ]);
 
 export interface DeepMaskResult {

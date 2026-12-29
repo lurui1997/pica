@@ -1,9 +1,24 @@
-import crypto from 'node:crypto';
 import type http from 'node:http';
 import { applyMiddlewaresToPayload } from '../src/engine/protocol';
 import { evaluateProjectBudget } from '../src/engine/rbac';
 import { splitModelSlug } from '../src/engine/routing';
 import type { PicaState, ProviderItem, WireProtocol } from '../src/types/pica';
+import {
+  classifyUpstreamError,
+  clientStatusForError,
+  shouldFailover,
+} from './errorClass';
+import { buildFidelityLedger, fidelityHeaderValue } from './fidelity';
+import {
+  applyNormalizedToolsToPayload,
+  computePrefixHash,
+  detectPrefixChangeCause,
+  detectToolFollowup,
+  rawPrefixHash,
+  sessionFingerprint,
+  snapshotFromRequest,
+  type PrefixSnapshot,
+} from './prefix';
 import type { GatewayRouter } from './router';
 import type { RequestSecurityContext } from './security';
 import type { PicaLocalStore } from './storage';
@@ -12,6 +27,7 @@ import {
   maskDeepObject,
   unmaskDeepObject,
 } from './streamUnmask';
+import { createTraceId, recordTrace, type FailoverAttempt } from './trace';
 import {
   createSseTranslator,
   encodeOutgoingRequest,
@@ -20,6 +36,15 @@ import {
   parseIncomingRequest,
   renderUnifiedResponse,
 } from './translator';
+import {
+  computeCacheSavingsUsd,
+  computeRequestCostUsd,
+  createSseUsageTap,
+  estimateUsageFromText,
+  type TappedUsage,
+} from './usageTap';
+
+const prefixMemory = new Map<string, PrefixSnapshot>();
 
 function detectCallerAgent(
   req: http.IncomingMessage,
@@ -56,7 +81,6 @@ function buildUpstreamUrl(
     const prefix = base.endsWith('/v1beta') ? base : `${base}/v1beta`;
     return `${prefix}/models/${modelId}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
   }
-  // openai-chat
   return `${base}/chat/completions`;
 }
 
@@ -72,25 +96,46 @@ function buildUpstreamHeaders(
     headers['anthropic-version'] = '2023-06-01';
   } else if (provider.protocol === 'google-gemini') {
     if (apiKey) headers['x-goog-api-key'] = apiKey;
-  } else {
-    if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+  } else if (apiKey) {
+    headers['Authorization'] = `Bearer ${apiKey}`;
   }
   return headers;
 }
 
-function estimateCostUsd(
+function priceFor(provider: ProviderItem, modelId: string) {
+  return provider.models.find((m) => m.id === modelId);
+}
+
+function costAndSavings(
   provider: ProviderItem,
   modelId: string,
-  inputTokens: number,
-  outputTokens: number
-): number {
-  if (provider.kind === 'subscription' || provider.kind === 'local') return 0;
-  const spec = provider.models.find((m) => m.id === modelId);
-  if (!spec) return 0;
-  return (
-    (inputTokens / 1_000_000) * spec.inputPricePerM +
-    (outputTokens / 1_000_000) * spec.outputPricePerM
-  );
+  protocol: WireProtocol,
+  usage: TappedUsage
+): { costUsd: number; cacheSavingsUsd: number } {
+  if (provider.kind === 'subscription' || provider.kind === 'local') {
+    return { costUsd: 0, cacheSavingsUsd: 0 };
+  }
+  const spec = priceFor(provider, modelId);
+  if (!spec) return { costUsd: 0, cacheSavingsUsd: 0 };
+  return {
+    costUsd: computeRequestCostUsd({
+      protocol,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
+      cacheReadTokens: usage.cacheReadTokens,
+      cacheWriteTokens: usage.cacheWriteTokens,
+      inputPricePerM: spec.inputPricePerM,
+      outputPricePerM: spec.outputPricePerM,
+      cacheReadPricePerM: spec.cacheReadPricePerM,
+      cacheWritePricePerM: spec.cacheWritePricePerM,
+    }),
+    cacheSavingsUsd: computeCacheSavingsUsd({
+      protocol,
+      cacheReadTokens: usage.cacheReadTokens,
+      inputPricePerM: spec.inputPricePerM,
+      cacheReadPricePerM: spec.cacheReadPricePerM,
+    }),
+  };
 }
 
 function sendJsonError(res: http.ServerResponse, status: number, payload: unknown): void {
@@ -100,6 +145,27 @@ function sendJsonError(res: http.ServerResponse, status: number, payload: unknow
     'Access-Control-Allow-Origin': '*',
   });
   res.end(JSON.stringify(payload, null, 2));
+}
+
+async function readUpstreamErrorBody(upstreamRes: Response): Promise<unknown> {
+  const text = await upstreamRes.text();
+  try {
+    return text ? JSON.parse(text) : { error: { message: `HTTP ${upstreamRes.status}` } };
+  } catch {
+    return { error: { message: text || `HTTP ${upstreamRes.status}` } };
+  }
+}
+
+function tappedFromExtracted(
+  protocol: WireProtocol,
+  json: Record<string, unknown>
+): TappedUsage {
+  const u = extractUsageFromJson(protocol, json);
+  const measured = u.inputTokens > 0 || u.outputTokens > 0 || u.cacheReadTokens > 0;
+  if (measured) {
+    return { ...u, usageSource: 'measured' };
+  }
+  return estimateUsageFromText(JSON.stringify(json));
 }
 
 export async function handleGatewayProxy(
@@ -120,8 +186,9 @@ export async function handleGatewayProxy(
   const project = state.projects.find(
     (p) => p.id === effectiveProjectId && p.tenantId === effectiveTenantId
   );
+  const traceId = createTraceId();
+  const failoverChain: FailoverAttempt[] = [];
 
-  // 0. Budget Circuit-Breaker Check (Project / Tenant / Scoped Token)
   const budgetEval = evaluateProjectBudget(project, tenant);
   if (budgetEval.blocked) {
     store.recordSecurityAudit({
@@ -169,7 +236,6 @@ export async function handleGatewayProxy(
     });
   }
 
-  // 1. Run enabled onRequest middlewares
   const mwResult = applyMiddlewaresToPayload(rawBody, state.middlewares);
   if (mwResult.blocked) {
     return sendJsonError(res, 400, {
@@ -177,7 +243,6 @@ export async function handleGatewayProxy(
     });
   }
 
-  // 2. Deep privacy masking before anything leaves local memory (respects tenant forced baseline)
   const effectiveMaskingEnabled =
     state.maskingEnabled || Boolean(tenant?.securityPolicy.enforcePrivacyMasking);
 
@@ -223,20 +288,36 @@ export async function handleGatewayProxy(
   const maskedBody = maskRes.maskedValue as Record<string, unknown>;
   const unifiedReq = parseIncomingRequest(ingressProtocol, maskedBody, urlModel);
   const requestedModel = unifiedReq.model || 'group/my-plans';
-
-  // Detect tool-result followup turn & compute stable session fingerprint
-  const isToolFollowup =
-    unifiedReq.messages.length > 1 &&
-    unifiedReq.messages[unifiedReq.messages.length - 1]?.role === 'tool';
-
+  const isToolFollowup = detectToolFollowup(unifiedReq);
   const firstUserMsg = unifiedReq.messages.find((m) => m.role === 'user')?.text ?? '';
-  const fingerprint = crypto
-    .createHash('sha1')
-    .update(`${effectiveTenantId}:${caller.id}:${requestedModel}:${firstUserMsg.slice(0, 120)}`)
-    .digest('hex')
-    .slice(0, 12);
+  const prefixHash = computePrefixHash({
+    system: unifiedReq.system,
+    tools: unifiedReq.tools,
+    messages: unifiedReq.messages,
+    normalizeTools: true,
+  });
+  const rawHash = rawPrefixHash({
+    system: unifiedReq.system,
+    tools: unifiedReq.tools,
+    messages: unifiedReq.messages,
+  });
+  const fingerprint = sessionFingerprint({
+    tenantId: effectiveTenantId,
+    callerId: caller.id,
+    firstUserTurn: firstUserMsg,
+    prefixHash,
+  });
+  const nextSnapshot = snapshotFromRequest(unifiedReq, requestedModel, true);
+  const previousSnapshot = prefixMemory.get(fingerprint) ?? null;
+  const changeCause = detectPrefixChangeCause({ previous: previousSnapshot, next: nextSnapshot });
+  const cacheStatus: 'hit' | 'miss' | 'first' = !previousSnapshot
+    ? 'first'
+    : previousSnapshot.toolsJson === nextSnapshot.toolsJson &&
+        previousSnapshot.system === nextSnapshot.system &&
+        previousSnapshot.model === nextSnapshot.model
+      ? 'hit'
+      : 'miss';
 
-  // 3. Resolve candidate upstream route chain
   const decision = router.resolveCandidateList(
     requestedModel,
     state,
@@ -246,270 +327,416 @@ export async function handleGatewayProxy(
   );
 
   const providerById = new Map(state.providers.map((p) => [p.id, p]));
-  let failoverCount = 0;
-  let lastErrorStatus = 502;
-  let lastErrorBody: unknown = {
-    error: { type: 'pica_no_healthy_upstream', message: '没有可用的上游供应商' },
-  };
-
-  for (let i = 0; i < decision.candidates.length; i++) {
-    const candidateSlug = decision.candidates[i];
-    const { providerId, modelId } = splitModelSlug(candidateSlug);
+  const routable = decision.candidates.filter((slug) => {
+    const { providerId } = splitModelSlug(slug);
     const provider = providerById.get(providerId);
-
     if (!provider || !provider.enabled) {
-      failoverCount += 1;
-      continue;
+      failoverChain.push({
+        providerId,
+        modelSlug: slug,
+        summary: '供应商已停用，路由前排除',
+        outcome: 'skipped',
+      });
+      return false;
     }
+    if (provider.kind !== 'local' && !store.hasProviderKey(provider.id, effectiveTenantId)) {
+      failoverChain.push({
+        providerId,
+        modelSlug: slug,
+        errorClass: 'auth',
+        status: 401,
+        summary: '未配置可用密钥，路由前排除',
+        outcome: 'skipped',
+      });
+      return false;
+    }
+    return true;
+  });
 
-    const apiKey = store.pickProviderKey(provider.id, effectiveTenantId);
-    if (provider.kind !== 'local' && !apiKey) {
-      lastErrorStatus = 401;
-      lastErrorBody = {
+  let failoverCount = 0;
+  const missingKeyOnly =
+    routable.length === 0 &&
+    failoverChain.length > 0 &&
+    failoverChain.every((attempt) => attempt.errorClass === 'auth' || attempt.summary.includes('停用'));
+  let lastErrorStatus = missingKeyOnly ? 401 : 502;
+  let lastErrorBody: unknown = missingKeyOnly
+    ? {
         error: {
           type: 'pica_missing_provider_key',
-          message: `租户 ${effectiveTenantId} 下的供应商 ${provider.name} (${provider.id}) 尚未配置可用密钥。请运行 "pica provider add ${provider.id} <key>" 或在网页「套餐与供应商池」中填写密钥。`,
+          message: `租户 ${effectiveTenantId} 下没有可用的上游密钥。请运行 "pica provider add <id> <key>" 或在网页「套餐与供应商池」中填写密钥。`,
         },
+      }
+    : {
+        error: { type: 'pica_no_healthy_upstream', message: '没有可用的上游供应商' },
       };
-      failoverCount += 1;
-      continue;
-    }
 
-    const upstreamUrl = buildUpstreamUrl(provider, modelId, unifiedReq.stream);
-    const upstreamHeaders = buildUpstreamHeaders(provider, apiKey);
-    const upstreamPayload =
-      provider.protocol === ingressProtocol
-        ? { ...maskedBody, model: modelId }
-        : encodeOutgoingRequest(provider.protocol, unifiedReq, modelId);
+  const finishTrace = (partial: {
+    targetProtocol: WireProtocol;
+    model: string;
+    providerId: string;
+    usage: TappedUsage;
+    costUsd: number;
+    cacheSavingsUsd: number;
+  }) => {
+    prefixMemory.set(fingerprint, nextSnapshot);
+    recordTrace({
+      id: traceId,
+      timestamp: new Date().toISOString(),
+      sourceProtocol: ingressProtocol,
+      targetProtocol: partial.targetProtocol,
+      model: partial.model,
+      providerId: partial.providerId,
+      routingDecision: `${decision.strategy}${decision.matchedRule ? ` · ${decision.matchedRule}` : ''}`,
+      failoverChain,
+      fidelity: buildFidelityLedger(ingressProtocol, partial.targetProtocol, unifiedReq),
+      cacheAffinity: {
+        prefixHash,
+        rawPrefixHash: rawHash,
+        status: cacheStatus,
+        pinReason: decision.isPinnedToolRound ? '工具续轮锁定原模型' : undefined,
+        changeCause: cacheStatus === 'hit' ? 'none' : changeCause,
+      },
+      usage: {
+        inputTokens: partial.usage.inputTokens,
+        outputTokens: partial.usage.outputTokens,
+        cacheReadTokens: partial.usage.cacheReadTokens,
+        cacheWriteTokens: partial.usage.cacheWriteTokens,
+        usageSource: partial.usage.usageSource,
+        costUsd: partial.costUsd,
+        cacheSavingsUsd: partial.cacheSavingsUsd,
+      },
+      maskedCount: maskCount,
+    });
+  };
 
-    let upstreamRes: Response;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 90_000);
+  for (let i = 0; i < routable.length; i++) {
+    const candidateSlug = routable[i];
+    const { providerId, modelId } = splitModelSlug(candidateSlug);
+    const provider = providerById.get(providerId)!;
+    const keys =
+      provider.kind === 'local'
+        ? [undefined]
+        : store.listProviderKeys(provider.id, effectiveTenantId);
 
-    try {
-      upstreamRes = await fetch(upstreamUrl, {
-        method: 'POST',
-        headers: upstreamHeaders,
-        body: JSON.stringify(upstreamPayload),
-        signal: ctrl.signal,
-      });
-    } catch (err) {
-      clearTimeout(timer);
-      router.markProviderFailed(provider.id, 503);
-      lastErrorStatus = 502;
-      lastErrorBody = {
-        error: {
-          type: 'pica_upstream_network_error',
-          message: `连接 ${provider.name} (${upstreamUrl}) 失败: ${String(err)}`,
-        },
-      };
-      failoverCount += 1;
-      continue;
-    }
-    clearTimeout(timer);
+    const ledger = buildFidelityLedger(ingressProtocol, provider.protocol, unifiedReq);
+    const fidelityHeader = fidelityHeaderValue(ledger);
 
-    // Retryable failure before writing any bytes to caller
-    if (
-      upstreamRes.status === 429 ||
-      upstreamRes.status === 402 ||
-      upstreamRes.status >= 500
-    ) {
-      router.markProviderFailed(
-        provider.id,
-        upstreamRes.status,
-        upstreamRes.headers.get('retry-after')
-      );
-      lastErrorStatus = upstreamRes.status;
+    for (let k = 0; k < keys.length; k++) {
+      const apiKey = keys[k];
+      const upstreamUrl = buildUpstreamUrl(provider, modelId, unifiedReq.stream);
+      const upstreamHeaders = buildUpstreamHeaders(provider, apiKey);
+      let upstreamPayload =
+        provider.protocol === ingressProtocol
+          ? { ...maskedBody, model: modelId }
+          : encodeOutgoingRequest(provider.protocol, unifiedReq, modelId);
+      upstreamPayload = applyNormalizedToolsToPayload(provider.protocol, upstreamPayload);
+
+      let upstreamRes: Response;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 90_000);
+
       try {
-        lastErrorBody = await upstreamRes.json();
-      } catch {
+        upstreamRes = await fetch(upstreamUrl, {
+          method: 'POST',
+          headers: upstreamHeaders,
+          body: JSON.stringify(upstreamPayload),
+          signal: ctrl.signal,
+        });
+      } catch (err) {
+        clearTimeout(timer);
+        const classified = classifyUpstreamError({ networkError: String(err) });
+        router.markProviderFailed(provider.id, 503);
+        failoverChain.push({
+          providerId,
+          modelSlug: candidateSlug,
+          errorClass: classified.class,
+          status: 502,
+          cooldownSec: 60,
+          summary: classified.summary,
+          outcome: 'failover',
+        });
+        lastErrorStatus = 502;
         lastErrorBody = {
           error: {
-            type: 'pica_upstream_error',
-            status: upstreamRes.status,
-            provider: provider.id,
+            type: 'pica_upstream_network_error',
+            message: `连接 ${provider.name} (${upstreamUrl}) 失败: ${classified.summary}`,
           },
         };
+        failoverCount += 1;
+        break;
       }
-      failoverCount += 1;
-      continue;
-    }
+      clearTimeout(timer);
 
-    if (!upstreamRes.ok) {
-      let errPayload: unknown;
-      try {
-        errPayload = await upstreamRes.json();
-      } catch {
-        errPayload = { error: { message: await upstreamRes.text() } };
-      }
-      return sendJsonError(res, upstreamRes.status, errPayload);
-    }
+      if (!upstreamRes.ok) {
+        const errBody = await readUpstreamErrorBody(upstreamRes);
+        const classified = classifyUpstreamError({
+          status: upstreamRes.status,
+          body: errBody,
+        });
+        const clientStatus = clientStatusForError(classified.class, upstreamRes.status);
 
-    // Upstream 2xx succeeded!
-    router.markProviderHealthy(provider.id);
-    if (decision.strategy === 'intent' || decision.strategy === 'intent-pinned') {
-      router.pinModelForSession(fingerprint, candidateSlug);
-    }
-
-    if (maskCount > 0) {
-      store.recordMaskAudit({
-        id: `ma-${Date.now().toString(36)}`,
-        timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
-        agentName: caller.name,
-        providerName: provider.name,
-        count: maskCount,
-        kinds: Array.from(new Set(maskRes.findings.map((f) => f.kind))),
-        action: 'mask',
-        snippetBefore: maskRes.findings
-          .slice(0, 2)
-          .map((f) => `${f.kind}=${f.originalPreview}`)
-          .join('  '),
-        snippetAfter: maskRes.findings
-          .slice(0, 2)
-          .map((f) => `${f.kind}=${f.placeholder}`)
-          .join('  '),
-      });
-    }
-
-    const contentType = upstreamRes.headers.get('content-type') || '';
-    const isSse = contentType.includes('text/event-stream') || unifiedReq.stream;
-
-    if (isSse && upstreamRes.body) {
-      res.writeHead(200, {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-        'Access-Control-Allow-Origin': '*',
-        'x-pica-routed-model': candidateSlug,
-        'x-pica-failover-count': String(failoverCount),
-        'x-pica-masked-count': String(maskCount),
-        'x-pica-tenant': effectiveTenantId,
-        ...(project ? { 'x-pica-project': project.id } : {}),
-      });
-
-      const sseTranslator =
-        provider.protocol !== ingressProtocol
-          ? createSseTranslator(
-              provider.protocol,
-              ingressProtocol,
-              requestedModel,
-              maskRes.placeholderToReal
-            )
-          : null;
-      const passthroughUnmasker =
-        provider.protocol === ingressProtocol
-          ? createPassthroughSseUnmasker(maskRes.placeholderToReal)
-          : null;
-
-      const reader = upstreamRes.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const textChunk = decoder.decode(value, { stream: true });
-          const out = sseTranslator
-            ? sseTranslator.pushUpstreamChunk(textChunk)
-            : passthroughUnmasker!.push(textChunk);
-          if (out) res.write(out);
+        if (!shouldFailover(classified.class)) {
+          failoverChain.push({
+            providerId,
+            modelSlug: candidateSlug,
+            errorClass: classified.class,
+            status: upstreamRes.status,
+            summary: classified.summary,
+            outcome: 'returned_error',
+          });
+          finishTrace({
+            targetProtocol: provider.protocol,
+            model: candidateSlug,
+            providerId,
+            usage: estimateUsageFromText(''),
+            costUsd: 0,
+            cacheSavingsUsd: 0,
+          });
+          return sendJsonError(res, clientStatus, {
+            error: {
+              type: `pica_${classified.class}`,
+              message:
+                classified.class === 'context_overflow'
+                  ? `上下文超长（上游 HTTP ${upstreamRes.status}）：${classified.summary}。已直接返回 400，未盲目转移。`
+                  : classified.summary,
+              upstream_status: upstreamRes.status,
+            },
+          });
         }
-        const tailDec = decoder.decode();
-        const outTail = sseTranslator
-          ? (tailDec ? sseTranslator.pushUpstreamChunk(tailDec) : '') +
-            sseTranslator.finish()
-          : (tailDec ? passthroughUnmasker!.push(tailDec) : '') +
-            passthroughUnmasker!.flush();
-        if (outTail) res.write(outTail);
-      } finally {
-        res.end();
+
+        if (classified.class === 'auth' && k < keys.length - 1) {
+          failoverChain.push({
+            providerId,
+            modelSlug: candidateSlug,
+            errorClass: 'auth',
+            status: upstreamRes.status,
+            summary: '当前密钥无效，尝试同一供应商的下一把密钥',
+            outcome: 'failover',
+          });
+          failoverCount += 1;
+          continue;
+        }
+
+        router.markProviderFailed(
+          provider.id,
+          classified.class === 'rate_limit' ? 429 : classified.class === 'quota' ? 402 : upstreamRes.status,
+          upstreamRes.headers.get('retry-after')
+        );
+        const health = router.getEffectiveHealth(provider);
+        failoverChain.push({
+          providerId,
+          modelSlug: candidateSlug,
+          errorClass: classified.class,
+          status: upstreamRes.status,
+          cooldownSec: health.retryAfterSec,
+          summary: classified.summary,
+          outcome: 'failover',
+        });
+        lastErrorStatus = clientStatus;
+        lastErrorBody = errBody;
+        failoverCount += 1;
+        break;
       }
 
-      const usage = sseTranslator?.getUsage() ?? {
-        inputTokens: Math.max(12, Math.round(JSON.stringify(maskedBody).length / 4)),
-        outputTokens: 64,
-        cacheReadTokens: 0,
-        reasoningTokens: 0,
-      };
-      const costUsd = estimateCostUsd(
-        provider,
-        modelId,
-        usage.inputTokens,
-        usage.outputTokens
-      );
+      router.markProviderHealthy(provider.id);
+      router.pinModelForSession(fingerprint, candidateSlug);
+      failoverChain.push({
+        providerId,
+        modelSlug: candidateSlug,
+        status: 200,
+        summary: '上游成功',
+        outcome: 'success',
+      });
+
+      if (maskCount > 0) {
+        store.recordMaskAudit({
+          id: `ma-${Date.now().toString(36)}`,
+          timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+          agentName: caller.name,
+          providerName: provider.name,
+          count: maskCount,
+          kinds: Array.from(new Set(maskRes.findings.map((f) => f.kind))),
+          action: 'mask',
+          snippetBefore: maskRes.findings
+            .slice(0, 2)
+            .map((f) => `${f.kind}=${f.originalPreview}`)
+            .join('  '),
+          snippetAfter: maskRes.findings
+            .slice(0, 2)
+            .map((f) => `${f.kind}=${f.placeholder}`)
+            .join('  '),
+        });
+      }
+
+      const contentType = upstreamRes.headers.get('content-type') || '';
+      const isSse = contentType.includes('text/event-stream') || unifiedReq.stream;
+
+      if (isSse && upstreamRes.body) {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+          'x-pica-routed-model': candidateSlug,
+          'x-pica-failover-count': String(failoverCount),
+          'x-pica-masked-count': String(maskCount),
+          'x-pica-fidelity': fidelityHeader,
+          'x-pica-tenant': effectiveTenantId,
+          ...(project ? { 'x-pica-project': project.id } : {}),
+        });
+
+        const sseTranslator =
+          provider.protocol !== ingressProtocol
+            ? createSseTranslator(
+                provider.protocol,
+                ingressProtocol,
+                requestedModel,
+                maskRes.placeholderToReal
+              )
+            : null;
+        const passthroughUnmasker =
+          provider.protocol === ingressProtocol
+            ? createPassthroughSseUnmasker(maskRes.placeholderToReal)
+            : null;
+        const usageTap =
+          provider.protocol === ingressProtocol ? createSseUsageTap(provider.protocol) : null;
+
+        const reader = upstreamRes.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let collected = '';
+
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            const textChunk = decoder.decode(value, { stream: true });
+            collected += textChunk;
+            usageTap?.push(textChunk);
+            const out = sseTranslator
+              ? sseTranslator.pushUpstreamChunk(textChunk)
+              : passthroughUnmasker!.push(textChunk);
+            if (out) res.write(out);
+          }
+          const tailDec = decoder.decode();
+          if (tailDec) {
+            collected += tailDec;
+            usageTap?.push(tailDec);
+          }
+          const outTail = sseTranslator
+            ? (tailDec ? sseTranslator.pushUpstreamChunk(tailDec) : '') + sseTranslator.finish()
+            : (tailDec ? passthroughUnmasker!.push(tailDec) : '') + passthroughUnmasker!.flush();
+          if (outTail) res.write(outTail);
+        } finally {
+          res.end();
+        }
+
+        let usage: TappedUsage;
+        if (sseTranslator) {
+          const u = sseTranslator.getUsage();
+          usage =
+            u.inputTokens || u.outputTokens || u.cacheReadTokens
+              ? { ...u, usageSource: 'measured' }
+              : estimateUsageFromText(collected, JSON.stringify(maskedBody).length);
+        } else {
+          usage = usageTap!.finish({
+            fallbackOutputText: collected,
+            promptChars: JSON.stringify(maskedBody).length,
+          });
+        }
+        const money = costAndSavings(provider, modelId, provider.protocol, usage);
+        store.recordRequestTelemetry({
+          agentId: caller.id,
+          agentName: caller.name,
+          modelSlug: candidateSlug,
+          promptTitle: firstUserMsg || 'SSE 流式请求',
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          cacheReadTokens: usage.cacheReadTokens,
+          reasoningTokens: usage.reasoningTokens,
+          costUsd: money.costUsd,
+        });
+        store.recordScopedSpend({
+          tenantId: effectiveTenantId,
+          projectId: project?.id,
+          tokenId: secCtx?.token?.id,
+          costUsd: money.costUsd,
+        });
+        finishTrace({
+          targetProtocol: provider.protocol,
+          model: candidateSlug,
+          providerId,
+          usage,
+          costUsd: money.costUsd,
+          cacheSavingsUsd: money.cacheSavingsUsd,
+        });
+        return;
+      }
+
+      const upstreamJson = (await upstreamRes.json()) as Record<string, unknown>;
+      const unmaskedJson = unmaskDeepObject(
+        upstreamJson,
+        maskRes.placeholderToReal
+      ) as Record<string, unknown>;
+
+      const finalPayload =
+        provider.protocol === ingressProtocol
+          ? unmaskedJson
+          : renderUnifiedResponse(
+              ingressProtocol,
+              extractUnifiedResponse(provider.protocol, unmaskedJson, candidateSlug),
+              requestedModel
+            );
+
+      const usage = tappedFromExtracted(provider.protocol, upstreamJson);
+      const money = costAndSavings(provider, modelId, provider.protocol, usage);
       store.recordRequestTelemetry({
         agentId: caller.id,
         agentName: caller.name,
         modelSlug: candidateSlug,
-        promptTitle: firstUserMsg || 'SSE 流式请求',
+        promptTitle: firstUserMsg || '网关请求',
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
         cacheReadTokens: usage.cacheReadTokens,
         reasoningTokens: usage.reasoningTokens,
-        costUsd,
+        costUsd: money.costUsd,
       });
       store.recordScopedSpend({
         tenantId: effectiveTenantId,
         projectId: project?.id,
         tokenId: secCtx?.token?.id,
-        costUsd,
+        costUsd: money.costUsd,
       });
+      finishTrace({
+        targetProtocol: provider.protocol,
+        model: candidateSlug,
+        providerId,
+        usage,
+        costUsd: money.costUsd,
+        cacheSavingsUsd: money.cacheSavingsUsd,
+      });
+
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'x-pica-routed-model': candidateSlug,
+        'x-pica-failover-count': String(failoverCount),
+        'x-pica-masked-count': String(maskCount),
+        'x-pica-fidelity': fidelityHeader,
+        'x-pica-tenant': effectiveTenantId,
+        ...(project ? { 'x-pica-project': project.id } : {}),
+      });
+      res.end(JSON.stringify(finalPayload));
       return;
     }
-
-    // Non-streaming JSON response
-    const upstreamJson = (await upstreamRes.json()) as Record<string, unknown>;
-    const unmaskedJson = unmaskDeepObject(
-      upstreamJson,
-      maskRes.placeholderToReal
-    ) as Record<string, unknown>;
-
-    const finalPayload =
-      provider.protocol === ingressProtocol
-        ? unmaskedJson
-        : renderUnifiedResponse(
-            ingressProtocol,
-            extractUnifiedResponse(provider.protocol, unmaskedJson, candidateSlug),
-            requestedModel
-          );
-
-    const usage = extractUsageFromJson(provider.protocol, upstreamJson);
-    const costUsd = estimateCostUsd(
-      provider,
-      modelId,
-      usage.inputTokens,
-      usage.outputTokens
-    );
-    store.recordRequestTelemetry({
-      agentId: caller.id,
-      agentName: caller.name,
-      modelSlug: candidateSlug,
-      promptTitle: firstUserMsg || '网关请求',
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      cacheReadTokens: usage.cacheReadTokens,
-      reasoningTokens: usage.reasoningTokens,
-      costUsd,
-    });
-    store.recordScopedSpend({
-      tenantId: effectiveTenantId,
-      projectId: project?.id,
-      tokenId: secCtx?.token?.id,
-      costUsd,
-    });
-
-    res.writeHead(200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*',
-      'x-pica-routed-model': candidateSlug,
-      'x-pica-failover-count': String(failoverCount),
-      'x-pica-masked-count': String(maskCount),
-      'x-pica-tenant': effectiveTenantId,
-      ...(project ? { 'x-pica-project': project.id } : {}),
-    });
-    res.end(JSON.stringify(finalPayload));
-    return;
   }
 
+  finishTrace({
+    targetProtocol: ingressProtocol,
+    model: requestedModel,
+    providerId: 'none',
+    usage: estimateUsageFromText(''),
+    costUsd: 0,
+    cacheSavingsUsd: 0,
+  });
   return sendJsonError(res, lastErrorStatus, lastErrorBody);
 }

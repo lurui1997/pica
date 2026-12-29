@@ -1,6 +1,7 @@
 import type { PicaState, WireProtocol } from '../../src/types/pica';
 import type { MicroRouter } from '../httpRouter';
 import { handleGatewayProxy } from '../proxy';
+import { listTraces } from '../trace';
 import type { GatewayRouter } from '../router';
 import type { PicaLocalStore } from '../storage';
 
@@ -18,6 +19,14 @@ export function registerGatewayRoutes(app: MicroRouter, deps: RouteDeps): void {
     requiredScope: 'gateway:invoke' as const,
     gatewayErrorFormat: true,
   };
+
+  app.get(
+    '/api/traces',
+    (ctx) => {
+      ctx.send(200, { traces: listTraces() });
+    },
+    { requiredPermission: 'workspace:read' }
+  );
 
   app.get(
     '/v1/models',

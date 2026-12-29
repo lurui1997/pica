@@ -351,6 +351,10 @@ export class PicaLocalStore {
     this.saveSecrets();
   }
 
+  public listProviderKeys(providerId: string, tenantId?: string): string[] {
+    return this.getProviderKeysForTenant(providerId, tenantId);
+  }
+
   public pickProviderKey(providerId: string, tenantId?: string): string | undefined {
     const keys = tenantId
       ? this.getProviderKeysForTenant(providerId, tenantId)

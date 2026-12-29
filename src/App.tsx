@@ -419,6 +419,7 @@ export const App: React.FC = () => {
                 {activeSection === 'routing' ? (
                   <RoutingView
                     state={state}
+                    interactiveDrill={!store.localGatewayLive}
                     onUpdateStrategy={store.updateGroupStrategy}
                     onUpdateIntentTarget={store.updateIntentRuleTarget}
                     onSetProviderHealth={store.setProviderHealth}
@@ -426,6 +427,7 @@ export const App: React.FC = () => {
                 ) : activeSection === 'gateway' ? (
                   <GatewayView
                     state={state}
+                    interactiveDrill={!store.localGatewayLive}
                     onToggleMiddleware={store.toggleMiddleware}
                     onUpdateMiddlewareConfig={store.updateMiddlewareConfig}
                     onToggleLanShare={store.toggleLanShare}
@@ -513,7 +515,13 @@ export const App: React.FC = () => {
             {/* Studio 6: Usage & Cost Insights */}
             {activeStudio === 'insights' && (
               <div className="view-stage">
-                <InsightsView state={state} onCopyText={handleCopy} />
+                <InsightsView
+                  state={state}
+                  interactiveDrill={!store.localGatewayLive}
+                  localGatewayLive={store.localGatewayLive}
+                  gatewayBaseUrl={store.gatewayBaseUrl}
+                  onCopyText={handleCopy}
+                />
               </div>
             )}
           </Suspense>
