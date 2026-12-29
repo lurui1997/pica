@@ -83,7 +83,10 @@ export function simulateRoute(
     classifierUsed = true;
     const lower = prompt.toLowerCase();
     const matched = group.intentRules.find((rule) =>
-      rule.keywords.some((kw) => lower.includes(kw.toLowerCase()))
+      rule.keywords.some((kw) => {
+        const keyword = kw.trim().toLowerCase();
+        return keyword.length > 0 && lower.includes(keyword);
+      })
     );
     const clsLatency = 42;
     totalOverheadMs += clsLatency;

@@ -229,3 +229,17 @@ for (const effort of ['low', 'medium', 'high'] as const) {
   assert.ok((payload.max_tokens as number) > thinking.budget_tokens, effort);
   if (effort !== 'high') assert.equal(payload.max_tokens, 8192);
 }
+
+{
+  const base = INITIAL_STATE.groups.find((g) => g.id === 'coding-intent')!;
+  const target = base.members.find((m) => m !== base.defaultModel) ?? base.members[0];
+  const rule = { ...base.intentRules[0], targetModel: target, keywords: ['', '   '] };
+  const group = { ...base, intentRules: [rule] };
+  const unmatched = simulateRoute(group, 'unrelated prompt', INITIAL_STATE.providers, 0, false);
+  assert.equal(unmatched.selectedModel, base.defaultModel);
+  const padded = { ...base, intentRules: [{ ...rule, keywords: ['  special-keyword  '] }] };
+  assert.equal(
+    simulateRoute(padded, 'contains SPECIAL-KEYWORD here', INITIAL_STATE.providers, 0, false).selectedModel,
+    target
+  );
+}
