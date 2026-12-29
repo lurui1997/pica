@@ -106,7 +106,7 @@ export function createSseUsageTap(protocol: WireProtocol): {
           ? extractUsageFromJson(protocol, json.response as Record<string, unknown>)
           : extracted;
 
-    const u = nested.inputTokens || nested.outputTokens || nested.cacheReadTokens ? nested : extracted;
+    const u = nested.inputTokens || nested.outputTokens || nested.cacheReadTokens || nested.cacheWriteTokens ? nested : extracted;
     if (u.inputTokens || u.outputTokens || u.cacheReadTokens || (u.cacheWriteTokens ?? 0) > 0) {
       measured = true;
       usage.inputTokens = u.inputTokens || usage.inputTokens;
