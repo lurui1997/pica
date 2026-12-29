@@ -243,3 +243,10 @@ for (const effort of ['low', 'medium', 'high'] as const) {
     target
   );
 }
+
+{
+  const base = INITIAL_STATE.groups.find((g) => g.id === 'coding-intent')!;
+  const empty = { ...base, strategy: 'smart' as const, members: [] };
+  const result = simulateRoute(empty, 'hello', INITIAL_STATE.providers, 0, false);
+  assert.equal(result.selectedModel, base.defaultModel);
+}

@@ -126,7 +126,9 @@ export function simulateRoute(
       const rb = pb?.quotaResetInMinutes ?? 9999;
       return ra - rb;
     });
-    const topProvider = providerById.get(splitModelSlug(candidateOrder[0]).providerId);
+    const topProvider = candidateOrder.length
+      ? providerById.get(splitModelSlug(candidateOrder[0]).providerId)
+      : undefined;
     steps.push({
       phase: 'strategy',
       title: '智能重置感知排序 (Reset-Aware)',
