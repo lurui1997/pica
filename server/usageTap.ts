@@ -83,7 +83,7 @@ export function estimateUsageFromText(text: string, promptChars = 0): TappedUsag
 
 export function createSseUsageTap(protocol: WireProtocol): {
   push: (chunk: string) => void;
-  finish: (opts?: { fallbackOutputText?: string; promptChars?: number }) => TappedUsage;
+  finish: (opts?: { fallbackOutputText?: string; promptChars?: number; preferCollectedContent?: boolean }) => TappedUsage;
 } {
   let lineBuffer = '';
   let measured = false;
@@ -96,6 +96,7 @@ export function createSseUsageTap(protocol: WireProtocol): {
     usageSource: 'estimated',
   };
   let collectedText = '';
+  let sawSseData = false;
 
   const absorb = (json: Record<string, unknown>) => {
     const extracted = extractUsageFromJson(protocol, json);
@@ -116,15 +117,67 @@ export function createSseUsageTap(protocol: WireProtocol): {
       usage.reasoningTokens = u.reasoningTokens || usage.reasoningTokens;
     }
 
+    const obj = (v: unknown): Record<string, unknown> =>
+      v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    const add = (v: unknown) => {
+      if (typeof v === 'string') collectedText += v;
+    };
+
     if (protocol === 'openai-chat') {
-      const choice = Array.isArray(json.choices) ? (json.choices[0] as Record<string, unknown>) : undefined;
-      const delta = (choice?.delta as Record<string, unknown>) ?? {};
-      if (typeof delta.content === 'string') collectedText += delta.content;
+      const choice = Array.isArray(json.choices) ? obj(json.choices[0]) : {};
+      const delta = obj(choice.delta);
+      add(delta.content);
+      add(delta.refusal);
+      if (Array.isArray(delta.tool_calls)) {
+        for (const call of delta.tool_calls) {
+          const fn = obj(obj(call).function);
+          add(fn.name);
+          add(fn.arguments);
+        }
+      }
+      const legacy = obj(delta.function_call);
+      add(legacy.name);
+      add(legacy.arguments);
+    } else if (protocol === 'anthropic-messages') {
+      if (json.type === 'content_block_delta') {
+        const delta = obj(json.delta);
+        add(delta.text);
+        add(delta.thinking);
+        add(delta.partial_json);
+      } else if (json.type === 'content_block_start') {
+        const block = obj(json.content_block);
+        add(block.text);
+        if (block.type === 'tool_use') add(block.name);
+      }
+    } else if (protocol === 'openai-responses') {
+      if (
+        json.type === 'response.output_text.delta' ||
+        json.type === 'response.function_call_arguments.delta' ||
+        json.type === 'response.refusal.delta' ||
+        json.type === 'response.reasoning_summary_text.delta'
+      ) {
+        add(json.delta);
+      }
+    } else if (protocol === 'google-gemini') {
+      const candidate = Array.isArray(json.candidates) ? obj(json.candidates[0]) : {};
+      const parts = obj(candidate.content).parts;
+      if (Array.isArray(parts)) {
+        for (const part of parts) {
+          const p = obj(part);
+          add(p.text);
+          if (p.functionCall) {
+            const call = obj(p.functionCall);
+            add(call.name);
+            if (call.args !== undefined) add(JSON.stringify(call.args));
+          }
+        }
+      }
     }
   };
 
   const processLine = (line: string) => {
     if (!line.startsWith('data:')) return;
+    sawSseData = true;
     const payload = line.slice(5).trim();
     if (!payload || payload === '[DONE]') return;
     try {
@@ -150,7 +203,7 @@ export function createSseUsageTap(protocol: WireProtocol): {
         usage.usageSource = 'measured';
         return { ...usage };
       }
-      return estimateUsageFromText(opts?.fallbackOutputText ?? collectedText, opts?.promptChars ?? 0);
+      return estimateUsageFromText((opts?.preferCollectedContent && sawSseData ? collectedText : opts?.fallbackOutputText ?? collectedText), opts?.promptChars ?? 0);
     },
   };
 }

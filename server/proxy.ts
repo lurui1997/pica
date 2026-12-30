@@ -640,6 +640,7 @@ export async function handleGatewayProxy(
         } else {
           usage = usageTap!.finish({
             fallbackOutputText: collected,
+            preferCollectedContent: true,
             promptChars: JSON.stringify(maskedBody).length,
           });
         }
