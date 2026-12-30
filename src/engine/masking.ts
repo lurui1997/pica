@@ -249,7 +249,19 @@ export function runPrivacyMasking(
     if (!word || neverSet.has(word)) continue;
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(escaped, 'g');
-    output = output.replace(regex, (m) => registerMatch(m, 'custom', 'CUSTOM', 'mask'));
+    const generated = new Set(Object.keys(placeholderToReal));
+    if (generated.size === 0) {
+      output = output.replace(regex, (m) => registerMatch(m, 'custom', 'CUSTOM', 'mask'));
+    } else {
+      output = output
+        .split(/(\{\{[A-Z0-9_]+_[a-z0-9]{6}\}\})/g)
+        .map((part) =>
+          generated.has(part)
+            ? part
+            : part.replace(regex, (m) => registerMatch(m, 'custom', 'CUSTOM', 'mask'))
+        )
+        .join('');
+    }
   }
 
   return {
