@@ -157,7 +157,10 @@ export class GatewayRouter {
     if (group.strategy === 'intent') {
       const lower = promptText.toLowerCase();
       const hit = group.intentRules.find((r) =>
-        r.keywords.some((kw) => lower.includes(kw.toLowerCase()))
+        r.keywords.some((kw) => {
+          const keyword = kw.trim().toLowerCase();
+          return keyword.length > 0 && lower.includes(keyword);
+        })
       );
       const primary = hit ? hit.targetModel : group.defaultModel;
       matchedRule = hit ? hit.label : '通用默认高阶模型';
