@@ -240,8 +240,11 @@ export function runPrivacyMasking(
     }
   }
 
-  // Custom dictionary terms
-  for (const rawWord of customWords) {
+  // Custom dictionary terms: prefer the longest match to avoid partial masking.
+  const orderedCustomWords = customWords
+    .map((word) => word.trim())
+    .sort((a, b) => b.length - a.length);
+  for (const rawWord of orderedCustomWords) {
     const word = rawWord.trim();
     if (!word || neverSet.has(word)) continue;
     const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
