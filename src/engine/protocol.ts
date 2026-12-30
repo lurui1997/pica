@@ -194,17 +194,32 @@ export function applyMiddlewaresToPayload(
       } else if (mw.id === 'system-prompt') {
         const prepend = String(cfg.prepend ?? '');
         if (prepend) {
-          if (typeof body.instructions === 'string') {
-            body.instructions = `${prepend}\n${body.instructions}`;
+          if (typeof body.system === 'string') {
+            body.system = body.system ? `${prepend}\n${body.system}` : prepend;
+          } else if (Array.isArray(body.system)) {
+            body.system.unshift({ type: 'text', text: prepend });
+          } else if (
+            body.systemInstruction &&
+            typeof body.systemInstruction === 'object' &&
+            Array.isArray((body.systemInstruction as Record<string, unknown>).parts)
+          ) {
+            const instruction = body.systemInstruction as Record<string, unknown>;
+            instruction.parts = [{ text: prepend }, ...(instruction.parts as unknown[])];
+          } else if (typeof body.instructions === 'string') {
+            body.instructions = body.instructions ? `${prepend}\n${body.instructions}` : prepend;
           } else if (Array.isArray(body.messages)) {
-            const first = body.messages[0] as { role?: string; content?: string } | undefined;
-            if (first?.role === 'system') {
-              first.content = `${prepend}\n${first.content ?? ''}`;
+            const first = body.messages[0] as { role?: string; content?: unknown } | undefined;
+            if (first?.role === 'system' || first?.role === 'developer') {
+              if (Array.isArray(first.content)) {
+                first.content = [{ type: 'text', text: prepend }, ...first.content];
+              } else {
+                first.content = first.content ? `${prepend}\n${String(first.content)}` : prepend;
+              }
             } else {
               body.messages.unshift({ role: 'system', content: prepend });
             }
-          } else if (Array.isArray(body.system)) {
-            body.system.unshift({ type: 'text', text: prepend });
+          } else if (!Array.isArray(body.contents) && body.input !== undefined) {
+            body.instructions = prepend;
           }
           logs.push(`[system-prompt] 已前置团队工程提示词 (${prepend.length} 字符)`);
         }
