@@ -15,6 +15,7 @@ import type {
   TaskStatus,
 } from '../../src/types/pica';
 import type { MicroRouter } from '../httpRouter';
+import { parseOptionalBudget } from '../budgets';
 import { recordAudit } from '../security';
 import type { RouteDeps } from './gatewayRoutes';
 
@@ -25,6 +26,14 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     '/api/projects',
     async (ctx) => {
       const body = await ctx.jsonBody();
+      const dailyBudgetUsd = parseOptionalBudget(body.dailyBudgetUsd, 20);
+      if (dailyBudgetUsd === null) {
+        return ctx.send(400, { error: 'dailyBudgetUsd must be a finite non-negative number' });
+      }
+      const monthlyBudgetUsd = parseOptionalBudget(body.monthlyBudgetUsd, 250);
+      if (monthlyBudgetUsd === null) {
+        return ctx.send(400, { error: 'monthlyBudgetUsd must be a finite non-negative number' });
+      }
       const current = store.getHydratedState(ctx.sec!.tenantId);
       const { nextState, project } = createProjectInState(
         { ...current, activeTenantId: ctx.sec!.tenantId },
@@ -38,8 +47,8 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
           routingGroupId: String(
             body.routingGroupId || current.groups[0]?.id || 'coding-intent'
           ),
-          dailyBudgetUsd: Number(body.dailyBudgetUsd) || 20,
-          monthlyBudgetUsd: Number(body.monthlyBudgetUsd) || 250,
+          dailyBudgetUsd,
+          monthlyBudgetUsd,
           leadHuman: String(body.leadHuman || ctx.sec!.actor),
         }
       );
