@@ -76,6 +76,20 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     async (ctx) => {
       const projectId = ctx.params.id;
       const body = (await ctx.jsonBody()) as Partial<ProjectItem>;
+      for (const field of ['name', 'key', 'description', 'repoUrl', 'defaultBranch', 'workdir', 'routingGroupId', 'leadHuman'] as const) {
+        if (body[field] !== undefined && typeof body[field] !== 'string') {
+          return ctx.send(400, { error: `${field} must be a string` });
+        }
+      }
+      if (body.status !== undefined && body.status !== 'active' && body.status !== 'paused') {
+        return ctx.send(400, { error: 'status must be active or paused' });
+      }
+      for (const field of ['dailyBudgetUsd', 'monthlyBudgetUsd'] as const) {
+        const value = body[field];
+        if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+          return ctx.send(400, { error: `${field} must be a finite non-negative number` });
+        }
+      }
       let updated = false;
       store.updateConfig((cfg) => {
         const tenant = cfg.tenants.find((t) => t.id === ctx.sec!.tenantId);
