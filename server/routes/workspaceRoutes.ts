@@ -176,7 +176,21 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     '/api/tasks/:id/comments',
     async (ctx) => {
       const body = await ctx.jsonBody();
+      if (typeof body.content !== 'string' || body.content.trim() === '') {
+        return ctx.send(400, { error: 'content must be a non-empty string' });
+      }
+      for (const field of ['author', 'roleLabel']) {
+        if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
+          return ctx.send(400, { error: `${field} must be a string` });
+        }
+      }
+      if (body.authorKind !== undefined && !['ai', 'system', 'human'].includes(body.authorKind as string)) {
+        return ctx.send(400, { error: 'authorKind must be ai, system, or human' });
+      }
       const current = store.getHydratedState(ctx.sec!.tenantId);
+      if (!current.tasks.some((t) => t.id === ctx.params.id)) {
+        return ctx.send(404, { error: `Unknown task: ${ctx.params.id}` });
+      }
       const nextState = addTaskCommentInState(current, ctx.params.id, {
         author: String(body.author || ctx.sec!.actor),
         authorKind:
