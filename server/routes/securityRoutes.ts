@@ -133,7 +133,13 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
           .replace(/^-|-$/g, '') || `tenant-${Date.now().toString(36)}`;
       const tier = body.tier === 'regulated' ? 'regulated' : 'standard';
       const id = `tenant-${slug}-${Date.now().toString(36).slice(-4)}`;
-      const monthlyBudgetUsd = Number(body.monthlyBudgetUsd) || 500;
+      const monthlyBudgetUsd = parseOptionalBudget(body.monthlyBudgetUsd, 500);
+      if (monthlyBudgetUsd === null) {
+        return ctx.send(400, {
+          error: 'monthlyBudgetUsd must be a finite non-negative number',
+          type: 'pica_invalid_tenant_request',
+        });
+      }
       const policyRaw = (body.securityPolicy || {}) as Partial<TenantSecurityPolicy>;
 
       const newTenant: TenantItem = {
@@ -192,6 +198,17 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
     async (ctx) => {
       const tenantId = ctx.params.id;
       const body = await ctx.jsonBody();
+      let monthlyBudgetUsd = 0;
+      if (body.monthlyBudgetUsd !== undefined && body.monthlyBudgetUsd !== null) {
+        const parsedBudget = parseOptionalBudget(body.monthlyBudgetUsd, 0);
+        if (parsedBudget === null) {
+          return ctx.send(400, {
+            error: 'monthlyBudgetUsd must be a finite non-negative number',
+            type: 'pica_invalid_tenant_request',
+          });
+        }
+        monthlyBudgetUsd = parsedBudget;
+      }
       let found = false;
       store.updateConfig((cfg) => {
         cfg.tenants = cfg.tenants.map((t) => {
@@ -206,9 +223,7 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
           }
           return {
             ...t,
-            ...(typeof body.monthlyBudgetUsd === 'number'
-              ? { monthlyBudgetUsd: body.monthlyBudgetUsd }
-              : {}),
+            ...(body.monthlyBudgetUsd !== undefined && body.monthlyBudgetUsd !== null ? { monthlyBudgetUsd } : {}),
             ...(typeof body.description === 'string'
               ? { description: body.description }
               : {}),
