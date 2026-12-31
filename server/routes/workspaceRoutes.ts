@@ -402,6 +402,32 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     async (ctx) => {
       const runtimeId = ctx.params.id;
       const body = (await ctx.jsonBody()) as Partial<RuntimeNode>;
+      if (
+        body.status !== undefined &&
+        !['online', 'busy', 'degraded', 'offline'].includes(body.status as string)
+      ) {
+        return ctx.send(400, { error: 'status is not a supported runtime status' });
+      }
+      if (body.kind !== undefined && !['local-cli', 'acp', 'docker-sandbox', 'local-llm', 'remote-node', 'mcp-host'].includes(body.kind as string)) {
+        return ctx.send(400, { error: 'kind is not a supported runtime kind' });
+      }
+      if (
+        body.maxSlots !== undefined &&
+        (typeof body.maxSlots !== 'number' || !Number.isInteger(body.maxSlots) || body.maxSlots < 1)
+      ) {
+        return ctx.send(400, { error: 'maxSlots must be a positive integer' });
+      }
+      if (
+        body.latencyMs !== undefined &&
+        (typeof body.latencyMs !== 'number' || !Number.isFinite(body.latencyMs) || body.latencyMs < 0)
+      ) {
+        return ctx.send(400, { error: 'latencyMs must be a finite non-negative number' });
+      }
+      for (const field of ['name', 'endpoint', 'defaultModel'] as const) {
+        if (body[field] !== undefined && typeof body[field] !== 'string') {
+          return ctx.send(400, { error: `${field} must be a string` });
+        }
+      }
       store.updateConfig((cfg) => {
         cfg.runtimes = cfg.runtimes.map((r) => {
           if (r.id !== runtimeId) return r;
