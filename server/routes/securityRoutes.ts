@@ -10,7 +10,7 @@ import type {
 } from '../../src/types/pica';
 import type { MicroRouter } from '../httpRouter';
 import { issueScopedTokenMaterial, recordAudit } from '../security';
-import { parseOptionalBudget } from '../budgets';
+import { parseDaysValid, parseOptionalBudget } from '../budgets';
 import { PICA_VERSION } from '../version';
 import type { RouteDeps } from './gatewayRoutes';
 
@@ -278,7 +278,13 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
         Array.isArray(body.scopes) && body.scopes.length > 0
           ? (body.scopes as TokenScope[])
           : (['gateway:invoke', 'projects:read'] as TokenScope[]);
-      const daysValid = Math.max(1, Number(body.daysValid) || 30);
+      const daysValid = parseDaysValid(body.daysValid);
+      if (daysValid === null) {
+        return ctx.send(400, {
+          error: 'daysValid must be a whole number of days between 1 and 3650',
+          type: 'pica_invalid_token_request',
+        });
+      }
       const dailyBudgetUsd = parseOptionalBudget(body.dailyBudgetUsd, 15);
       if (dailyBudgetUsd === null) {
         return ctx.send(400, {
