@@ -13,3 +13,16 @@ export function parseOptionalBudget(value: unknown, fallback: number): number | 
   if (!Number.isFinite(parsed) || parsed < 0) return null;
   return parsed;
 }
+
+/**
+ * Token lifetimes are whole days from 1 to 3650. Missing values default to 30.
+ * Larger values overflow the Date range and made token issuance fail with a 500.
+ */
+export function parseDaysValid(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return 30;
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && value.trim() === '') return 30;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) return null;
+  return parsed;
+}
