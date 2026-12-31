@@ -80,7 +80,9 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
                   tenant?.securityPolicy.maxMonthlyBudgetUsd ?? body.monthlyBudgetUsd
                 )
               : p.monthlyBudgetUsd;
-          return { ...p, ...body, monthlyBudgetUsd: nextMonthly };
+          // Identity, tenant ownership, and spend counters are server-managed.
+          const { id: _id, tenantId: _tenantId, spendTodayUsd: _today, spendMonthUsd: _month, ...changes } = body;
+          return { ...p, ...changes, monthlyBudgetUsd: nextMonthly };
         });
       });
       if (!updated) return ctx.send(404, { error: `Unknown project: ${projectId}` });
