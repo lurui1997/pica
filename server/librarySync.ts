@@ -7,14 +7,23 @@ function atomicWriteText(filePath: string, content: string): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.pica.tmp.${process.pid}.${Date.now()}`;
   const existingMode = fs.existsSync(filePath) ? fs.statSync(filePath).mode & 0o777 : undefined;
-  if (existingMode === undefined) {
-    fs.writeFileSync(tmpPath, content, 'utf8');
-  } else {
-    // Avoid exposing private configuration while the replacement is being written.
-    fs.writeFileSync(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
-    fs.chmodSync(tmpPath, existingMode);
+  try {
+    if (existingMode === undefined) {
+      fs.writeFileSync(tmpPath, content, 'utf8');
+    } else {
+      // Avoid exposing private configuration while the replacement is being written.
+      fs.writeFileSync(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+      fs.chmodSync(tmpPath, existingMode);
+    }
+    fs.renameSync(tmpPath, filePath);
+  } catch (error) {
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {
+      // Preserve the original write or rename error.
+    }
+    throw error;
   }
-  fs.renameSync(tmpPath, filePath);
 }
 
 const INSTRUCTION_TARGET_FILE: Record<string, string> = {
