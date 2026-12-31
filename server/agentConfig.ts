@@ -16,7 +16,14 @@ export function resolveUserPath(tildePath: string, userHome?: string): string {
 function atomicWriteText(filePath: string, content: string): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.pica.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmpPath, content, 'utf8');
+  const existingMode = fs.existsSync(filePath) ? fs.statSync(filePath).mode & 0o777 : undefined;
+  if (existingMode === undefined) {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+  } else {
+    // Avoid exposing private configuration while the replacement is being written.
+    fs.writeFileSync(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+    fs.chmodSync(tmpPath, existingMode);
+  }
   fs.renameSync(tmpPath, filePath);
 }
 
