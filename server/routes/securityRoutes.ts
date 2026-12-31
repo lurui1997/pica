@@ -10,6 +10,7 @@ import type {
 } from '../../src/types/pica';
 import type { MicroRouter } from '../httpRouter';
 import { issueScopedTokenMaterial, recordAudit } from '../security';
+import { parseOptionalBudget } from '../budgets';
 import { PICA_VERSION } from '../version';
 import type { RouteDeps } from './gatewayRoutes';
 
@@ -278,6 +279,13 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
           ? (body.scopes as TokenScope[])
           : (['gateway:invoke', 'projects:read'] as TokenScope[]);
       const daysValid = Math.max(1, Number(body.daysValid) || 30);
+      const dailyBudgetUsd = parseOptionalBudget(body.dailyBudgetUsd, 15);
+      if (dailyBudgetUsd === null) {
+        return ctx.send(400, {
+          error: 'dailyBudgetUsd must be a finite non-negative number',
+          type: 'pica_invalid_token_request',
+        });
+      }
       const expDate = new Date(Date.now() + daysValid * 86_400_000)
         .toISOString()
         .slice(0, 10);
@@ -327,7 +335,7 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
         createdBy: ctx.sec!.actor,
         createdAt: new Date().toISOString().slice(0, 10),
         expiresAt: expDate,
-        dailyBudgetUsd: Number(body.dailyBudgetUsd) || 15,
+        dailyBudgetUsd,
         spendTodayUsd: 0,
         revoked: false,
       };
