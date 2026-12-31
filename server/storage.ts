@@ -411,7 +411,7 @@ export class PicaLocalStore {
   ): ProviderItem | null {
     const target = this.config.providers.find((p) => p.id === providerId);
     if (!target) return null;
-    const { apiKey, ...rest } = patch;
+    const { apiKey, id: _id, keyPreview: _preview, keyCount: _count, ...rest } = patch;
     const updated: ProviderItem = {
       ...target,
       ...rest,

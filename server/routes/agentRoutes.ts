@@ -264,6 +264,9 @@ export function registerAgentRoutes(app: MicroRouter, deps: RouteDeps): void {
     async (ctx) => {
       const providerId = ctx.params.id;
       const body = await ctx.jsonBody();
+      if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
+        return ctx.send(400, { error: 'enabled must be a boolean' });
+      }
       if (typeof body.health === 'string') {
         gatewayRouter.setManualProviderHealth(providerId, body.health as ProviderHealth);
       }
