@@ -251,6 +251,21 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
     '/api/remote',
     async (ctx) => {
       const body = (await ctx.jsonBody()) as Partial<RemoteAccessConfig>;
+      const modes = ['local-only', 'lan-cidr', 'tailscale', 'cloudflare-tunnel', 'ssh-reverse'];
+      if (body.mode !== undefined && !modes.includes(body.mode)) {
+        return ctx.send(400, { error: 'mode must be a supported remote exposure mode' });
+      }
+      for (const field of ['requireBearerForRemote', 'tlsTerminatedByProxy'] as const) {
+        if (body[field] !== undefined && typeof body[field] !== 'boolean') {
+          return ctx.send(400, { error: `${field} must be a boolean` });
+        }
+      }
+      if (
+        body.rateLimitRpm !== undefined &&
+        (typeof body.rateLimitRpm !== 'number' || !Number.isFinite(body.rateLimitRpm) || body.rateLimitRpm < 0)
+      ) {
+        return ctx.send(400, { error: 'rateLimitRpm must be a finite non-negative number' });
+      }
       store.updateConfig((cfg) => {
         cfg.remoteAccess = {
           ...cfg.remoteAccess,
