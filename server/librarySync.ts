@@ -81,11 +81,11 @@ export function syncLibraryToDisk(
 
     let obj: Record<string, unknown> = {};
     if (exists) {
-      try {
-        obj = JSON.parse(fs.readFileSync(absCfg, 'utf8')) as Record<string, unknown>;
-      } catch {
-        obj = {};
+      const parsed: unknown = JSON.parse(fs.readFileSync(absCfg, 'utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(`Cannot sync library: ${absCfg} must contain a JSON object`);
       }
+      obj = parsed as Record<string, unknown>;
     }
 
     const existingServers =
