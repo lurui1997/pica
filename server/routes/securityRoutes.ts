@@ -461,6 +461,29 @@ export function registerSecurityRoutes(app: MicroRouter, deps: RouteDeps): void 
         return;
       }
 
+      for (const field of ['maskingEnabled', 'localNerEnabled']) {
+        if (body[field] !== undefined && typeof body[field] !== 'boolean') {
+          return ctx.send(400, { error: `${field} must be a boolean` });
+        }
+      }
+      for (const field of ['customMaskWords', 'neverMaskList']) {
+        const value = body[field];
+        if (value !== undefined && (!Array.isArray(value) || !value.every((item: unknown) => typeof item === 'string'))) {
+          return ctx.send(400, { error: `${field} must be an array of strings` });
+        }
+      }
+      if (body.rulePatch !== undefined && body.rulePatch !== null) {
+        const rp = body.rulePatch as { enabled?: unknown; action?: unknown };
+        if (typeof rp !== 'object' || Array.isArray(rp)) {
+          return ctx.send(400, { error: 'rulePatch must be an object' });
+        }
+        if (rp.enabled !== undefined && typeof rp.enabled !== 'boolean') {
+          return ctx.send(400, { error: 'rulePatch.enabled must be a boolean' });
+        }
+        if (rp.action !== undefined && !['mask', 'warn', 'block'].includes(rp.action as string)) {
+          return ctx.send(400, { error: 'rulePatch.action must be mask, warn, or block' });
+        }
+      }
       store.updateConfig((cfg) => {
         if (typeof body.maskingEnabled === 'boolean') {
           cfg.maskingEnabled = body.maskingEnabled;
