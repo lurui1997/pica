@@ -278,6 +278,31 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     '/api/runtimes',
     async (ctx) => {
       const body = await ctx.jsonBody();
+      const runtimeKinds = ['local-cli', 'acp', 'docker-sandbox', 'local-llm', 'remote-node', 'mcp-host'];
+      const runtimeProtocols = ['anthropic-messages', 'openai-responses', 'openai-chat', 'google-gemini', 'acp', 'mcp', 'ssh-tunnel'];
+      if (body.kind !== undefined && !runtimeKinds.includes(body.kind as string)) {
+        return ctx.send(400, { error: 'kind is not a supported runtime kind' });
+      }
+      if (body.protocol !== undefined && !runtimeProtocols.includes(body.protocol as string)) {
+        return ctx.send(400, { error: 'protocol is not a supported runtime protocol' });
+      }
+      if (
+        body.maxSlots !== undefined &&
+        (typeof body.maxSlots !== 'number' || !Number.isInteger(body.maxSlots) || body.maxSlots < 1)
+      ) {
+        return ctx.send(400, { error: 'maxSlots must be a positive integer' });
+      }
+      for (const field of ['name', 'endpoint', 'defaultModel', 'workdir']) {
+        if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
+          return ctx.send(400, { error: `${field} must be a string` });
+        }
+      }
+      if (
+        body.capabilities !== undefined &&
+        (!Array.isArray(body.capabilities) || !body.capabilities.every((item: unknown) => typeof item === 'string'))
+      ) {
+        return ctx.send(400, { error: 'capabilities must be an array of strings' });
+      }
       const kind = (body.kind as RuntimeKind) || 'acp';
       const newRuntime: RuntimeNode = {
         id: `rt-${Date.now().toString(36)}`,
