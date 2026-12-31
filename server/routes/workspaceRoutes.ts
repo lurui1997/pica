@@ -118,6 +118,20 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     '/api/tasks',
     async (ctx) => {
       const body = await ctx.jsonBody();
+      if (body.riskLevel !== undefined && !['low', 'medium', 'high'].includes(body.riskLevel as string)) {
+        return ctx.send(400, { error: 'riskLevel must be low, medium, or high' });
+      }
+      if (
+        body.actionType !== undefined &&
+        !['git_push', 'prod_migration', 'shell_exec', 'secret_access', 'budget_override'].includes(body.actionType as string)
+      ) {
+        return ctx.send(400, { error: 'actionType is not a supported approval action' });
+      }
+      for (const field of ['title', 'description', 'projectId', 'humanOwner', 'runtimeId', 'branchName']) {
+        if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
+          return ctx.send(400, { error: `${field} must be a string` });
+        }
+      }
       const current = store.getHydratedState(ctx.sec!.tenantId);
       const { nextState, task, createdApproval } = createTaskInState(
         { ...current, activeTenantId: ctx.sec!.tenantId },
@@ -187,6 +201,12 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
     async (ctx) => {
       const taskId = ctx.params.id;
       const body = await ctx.jsonBody();
+      if (
+        body.status !== undefined &&
+        !['backlog', 'in_progress', 'awaiting_approval', 'changes_requested', 'completed'].includes(body.status as string)
+      ) {
+        return ctx.send(400, { error: 'status is not a supported task status' });
+      }
       const current = store.getHydratedState(ctx.sec!.tenantId);
       let nextTasks = current.tasks;
       if (typeof body.status === 'string') {
