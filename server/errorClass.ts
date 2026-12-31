@@ -90,6 +90,8 @@ export function redactErrorSummary(body: unknown): string {
     .replace(/sk-[a-zA-Z0-9_\-]{8,}/g, 'sk-••••')
     .replace(/Bearer\s+[A-Za-z0-9._\-]+/gi, 'Bearer ••••')
     .replace(/x-api-key["\s:=]+[^\s"]+/gi, 'x-api-key ••••')
+    .replace(/\b(api[_-]?key|access[_-]?token)(["']?\s*[:=]\s*["']?)[^\s"'&,}]+/gi, '$1$2••••')
+    .replace(/\bAIza[0-9A-Za-z_\-]{20,}/g, 'AIza••••')
     .slice(0, 280);
 }
 
