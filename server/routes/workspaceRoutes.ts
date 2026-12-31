@@ -335,9 +335,12 @@ export function registerWorkspaceRoutes(app: MicroRouter, deps: RouteDeps): void
       const runtimeId = ctx.params.id;
       const body = (await ctx.jsonBody()) as Partial<RuntimeNode>;
       store.updateConfig((cfg) => {
-        cfg.runtimes = cfg.runtimes.map((r) =>
-          r.id === runtimeId ? { ...r, ...body } : r
-        );
+        cfg.runtimes = cfg.runtimes.map((r) => {
+          if (r.id !== runtimeId) return r;
+          // Runtime identity and tenant ownership are server-managed.
+          const { id: _id, tenantId: _tenantId, ...changes } = body;
+          return { ...r, ...changes };
+        });
       });
       ctx.send(200, hydrate(ctx.sec!.tenantId));
     },
