@@ -95,6 +95,13 @@ export function syncLibraryToDisk(
       obj = parsed as Record<string, unknown>;
     }
 
+    if (
+      obj.mcpServers != null &&
+      (typeof obj.mcpServers !== 'object' || Array.isArray(obj.mcpServers))
+    ) {
+      throw new Error(`Cannot sync library: ${absCfg} mcpServers must contain a JSON object`);
+    }
+
     const existingServers =
       obj.mcpServers && typeof obj.mcpServers === 'object'
         ? { ...(obj.mcpServers as Record<string, unknown>) }
