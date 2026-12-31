@@ -16,7 +16,7 @@
     "build:server": "node scripts/build-server.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "tsx tests/custom-masking-placeholders.test.ts && tsx tests/custom-masking-longest.test.ts && tsx tests/gateway-intent-keywords.test.ts && tsx tests/stream-estimated-usage.test.ts && tsx tests/system-prompt-middleware.test.ts && tsx tests/engine.test.ts && tsx tests/surface.test.ts && tsx tests/fidelity.test.ts && tsx tests/stream-tools.test.ts && tsx tests/cache-prefix.test.ts && tsx tests/error-class.test.ts && tsx tests/stream-placeholder-boundary.test.ts && tsx tests/retry-after-date.test.ts && tsx tests/gateway.integration.test.ts",
+    "test": "tsx tests/hash-route-inherited-aliases.test.ts && tsx tests/custom-masking-placeholders.test.ts && tsx tests/custom-masking-longest.test.ts && tsx tests/gateway-intent-keywords.test.ts && tsx tests/stream-estimated-usage.test.ts && tsx tests/system-prompt-middleware.test.ts && tsx tests/engine.test.ts && tsx tests/surface.test.ts && tsx tests/fidelity.test.ts && tsx tests/stream-tools.test.ts && tsx tests/cache-prefix.test.ts && tsx tests/error-class.test.ts && tsx tests/stream-placeholder-boundary.test.ts && tsx tests/retry-after-date.test.ts && tsx tests/gateway.integration.test.ts",
     "test:engine": "tsx tests/engine.test.ts",
     "test:integration": "tsx tests/gateway.integration.test.ts"
   },

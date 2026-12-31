@@ -39,7 +39,7 @@ export function hashToken(hash: string): string {
 }
 
 export function sectionFromToken(token: string): NavSection | null {
-  const aliased = ALIASES[token];
+  const aliased = Object.hasOwn(ALIASES, token) ? ALIASES[token] : undefined;
   if (aliased) return aliased;
   return NAV_SECTIONS.includes(token as NavSection) ? (token as NavSection) : null;
 }
@@ -50,7 +50,7 @@ export function sectionFromHash(hash: string): NavSection {
 
 export function isKnownSectionHash(hash: string): boolean {
   const token = hashToken(hash);
-  if (!token || token === 'welcome' || ALIASES[token]) return false;
+  if (!token || token === 'welcome' || Object.hasOwn(ALIASES, token)) return false;
   return sectionFromToken(token) !== null;
 }
 
