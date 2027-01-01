@@ -179,7 +179,7 @@ function computeNextConfigText(
   if (agent.configFormat === 'toml') {
     let base = existingText ? stripManagedBlock(existingText) : '';
     if (/^\s*model\s*=/m.test(base)) {
-      base = base.replace(/^\s*model\s*=.*$/m, `model = "${modelSlug}"`);
+      base = base.replace(/^\s*model\s*=.*$/m, () => `model = "${modelSlug}"`);
     } else {
       base = `model = "${modelSlug}"\n${base}`;
     }
@@ -187,7 +187,7 @@ function computeNextConfigText(
     if (/^\s*model_reasoning_effort\s*=/m.test(base)) {
       base = base.replace(
         /^\s*model_reasoning_effort\s*=.*$/m,
-        `model_reasoning_effort = "${reasoningEffort}"`
+        () => `model_reasoning_effort = "${reasoningEffort}"`
       );
     } else {
       base = `${base.trimEnd()}\nmodel_reasoning_effort = "${reasoningEffort}"\n`;
@@ -213,7 +213,7 @@ function computeNextConfigText(
   // YAML format
   let base = existingText ? stripManagedBlock(existingText) : '';
   if (/^\s*model\s*:/m.test(base)) {
-    base = base.replace(/^\s*model\s*:.*$/m, `model: ${modelSlug}`);
+    base = base.replace(/^\s*model\s*:.*$/m, () => `model: ${modelSlug}`);
   } else {
     base = `model: ${modelSlug}\n${base}`;
   }
