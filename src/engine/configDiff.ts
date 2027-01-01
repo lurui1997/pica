@@ -24,15 +24,15 @@ export function generateSurgicalConfigDiff(
       { type: 'ctx', text: '' },
       {
         type: 'del',
-        text: `- model = "${agent.nativeModel.split('/').pop()}"`,
+        text: `- model = "${JSON.stringify(agent.nativeModel.split('/').pop() ?? '').slice(1, -1)}"`,
       },
       {
         type: 'add',
-        text: `+ model = "${agent.currentModel}"`,
+        text: `+ model = "${JSON.stringify(agent.currentModel).slice(1, -1)}"`,
       },
       {
         type: 'add',
-        text: `+ model_reasoning_effort = "${agent.reasoningEffort}"`,
+        text: `+ model_reasoning_effort = "${JSON.stringify(agent.reasoningEffort).slice(1, -1)}"`,
       },
       ...(isNative
         ? [{ type: 'comment' as const, text: '# 已选回原生模型，灵鹊已移除本地网关覆写段' }]
@@ -73,8 +73,8 @@ export function generateSurgicalConfigDiff(
     { type: 'comment', text: `// ${agent.configPath} — 仅修改受控字段，其余配置原封不动` },
     { type: 'ctx', text: '{' },
     { type: 'ctx', text: '  "permissions": { "allow": ["Bash(npm test)", "Read"] },' },
-    { type: 'del', text: `-  "model": "${agent.nativeModel}",` },
-    { type: 'add', text: `+  "model": "${agent.currentModel}",` },
+    { type: 'del', text: `-  "model": "${JSON.stringify(agent.nativeModel).slice(1, -1)}",` },
+    { type: 'add', text: `+  "model": "${JSON.stringify(agent.currentModel).slice(1, -1)}",` },
     ...(isNative
       ? [{ type: 'comment' as const, text: '  // 已恢复原生通道，不经过本地网关' }]
       : [
@@ -86,7 +86,7 @@ export function generateSurgicalConfigDiff(
           { type: 'add' as const, text: '    "PICA_MANAGED": "1"' },
           { type: 'add' as const, text: '  },' },
         ]),
-    { type: 'ctx', text: `  "reasoningEffort": "${agent.reasoningEffort}"` },
+    { type: 'ctx', text: `  "reasoningEffort": "${JSON.stringify(agent.reasoningEffort).slice(1, -1)}"` },
     { type: 'ctx', text: '}' },
   ];
 }
