@@ -5,6 +5,12 @@ export interface DiffLine {
   text: string;
 }
 
+function yamlScalar(value: string): string {
+  const plain = /^[A-Za-z_][A-Za-z0-9_./-]*$/.test(value);
+  const reserved = /^(true|false|yes|no|on|off|y|n|null)$/i.test(value);
+  return plain && !reserved ? value : JSON.stringify(value);
+}
+
 /**
  * Generates an atomic, surgical config diff that preserves comments,
  * key ordering, and indentation — matching Magpie's core promise.
@@ -50,8 +56,8 @@ export function generateSurgicalConfigDiff(
     return [
       { type: 'comment', text: `# ${agent.configPath} — YAML 注释与缩进无损保留` },
       { type: 'ctx', text: 'telemetry: false' },
-      { type: 'del', text: `- model: ${agent.nativeModel}` },
-      { type: 'add', text: `+ model: ${agent.currentModel}` },
+      { type: 'del', text: `- model: ${yamlScalar(agent.nativeModel)}` },
+      { type: 'add', text: `+ model: ${yamlScalar(agent.currentModel)}` },
       ...(isNative
         ? [{ type: 'comment' as const, text: '# 原生配置已完整恢复' }]
         : [
