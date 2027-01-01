@@ -54,11 +54,11 @@ export function classifyUpstreamError(input: {
   if (status === 401 || status === 403 || AUTH_PATTERNS.some((re) => re.test(text))) {
     return { class: 'auth', status, summary };
   }
-  if (status === 429 || RATE_PATTERNS.some((re) => re.test(text))) {
-    return { class: 'rate_limit', status, summary };
-  }
   if (status === 402 || QUOTA_PATTERNS.some((re) => re.test(text))) {
     return { class: 'quota', status, summary };
+  }
+  if (status === 429 || RATE_PATTERNS.some((re) => re.test(text))) {
+    return { class: 'rate_limit', status, summary };
   }
   if (status === 400 || INVALID_PATTERNS.some((re) => re.test(text))) {
     return { class: 'invalid_request', status, summary };
